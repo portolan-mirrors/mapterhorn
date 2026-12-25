@@ -28,6 +28,7 @@ from publish import (  # noqa: E402
     collect_uploads,
     content_type_for,
     is_unchanged,
+    multipart_etag,
     split_s3_uri,
     unedited_sentinels,
     upload_all,
@@ -139,7 +140,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check(not is_unchanged(upload, {"other": (5, digest)}), "key mismatch")
     check(not is_unchanged(upload, {"k": (5, "0" * 32)}), "etag differs")
     check(not is_unchanged(upload, {"k": (9, digest)}), "size differs")
-    check(is_unchanged(upload, {"k": (5, "abc-2")}), "multipart: size only")
+    check(not is_unchanged(upload, {"k": (5, "abc-2")}), "multipart: size alone is not enough")
+    check(is_unchanged(upload, {"k": (5, multipart_etag(upload.local))}),
+          "multipart: recomputed etag matches")
+    big = upload.local.parent / "big.bin"
+    big.write_bytes(b"a" * 10 + b"b" * 10)
+    other = upload.local.parent / "other.bin"
+    other.write_bytes(b"a" * 10 + b"c" * 10)
+    check(multipart_etag(big, 8) != multipart_etag(other, 8),
+          "multipart: equal length, different bytes, different etag")
+    check(multipart_etag(big, 8).endswith("-3"), "multipart: part count")
 
 # --- the sentinel guard ------------------------------------------------
 check(

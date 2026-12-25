@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -189,10 +190,25 @@ def md5(path: Path) -> str:
     return digest.hexdigest()
 
 
+PART_SIZE = 64 * 1024 * 1024  # transfer_config()'s threshold and chunk size
+
+
+def multipart_etag(path: Path, part_size: int = PART_SIZE) -> str:
+    """The ETag S3 gives a file uploaded in parts of ``part_size`` bytes:
+    the MD5 of the concatenated part MD5s, then ``-`` and the part count."""
+    digests = []
+    with path.open("rb") as handle:
+        for part in iter(lambda: handle.read(part_size), b""):
+            digests.append(hashlib.md5(part).digest())  # noqa: S324 - S3 ETag
+    return f"{hashlib.md5(b''.join(digests)).hexdigest()}-{len(digests)}"  # noqa: S324
+
+
 def is_unchanged(upload: Upload, index: dict[str, tuple[int, str]]) -> bool:
     """True when the object already matches the local bytes.
 
-    A compound (multipart) ETag is not an MD5, so those compare on size alone.
+    A compound (multipart) ETag is recomputed from the local file with this
+    script's part size. An object uploaded with another part size compares as
+    changed and is uploaded again, which is safe; equal size alone never counts.
     """
     entry = index.get(upload.key)
     if entry is None:
@@ -202,7 +218,7 @@ def is_unchanged(upload: Upload, index: dict[str, tuple[int, str]]) -> bool:
         return False
     etag = etag.strip('"')
     if "-" in etag:
-        return True
+        return etag == multipart_etag(upload.local)
     return etag == md5(upload.local)
 
 
@@ -270,8 +286,8 @@ def transfer_config():
         from boto3.s3.transfer import TransferConfig
     except ImportError:
         return None
-    return TransferConfig(multipart_threshold=64 * 1024 * 1024,
-                          multipart_chunksize=64 * 1024 * 1024,
+    return TransferConfig(multipart_threshold=PART_SIZE,
+                          multipart_chunksize=PART_SIZE,
                           max_concurrency=4, use_threads=True)
 
 
@@ -479,7 +495,10 @@ def main() -> int:
 
     print(f"publish_dir: {config['publish_dir']}/")
     print(f"target:      s3://{bucket}/{prefix}")
-    print(f"aws profile: {config.get('profile') or '(default session)'}")
+    if os.environ.get("AWS_ACCESS_KEY_ID"):
+        print("credentials: environment (AWS_ACCESS_KEY_ID), overriding any profile")
+    else:
+        print(f"aws profile: {config.get('profile') or '(default session)'}")
     print(f"{len(uploads)} file(s) published, {len(changed)} to upload")
     print("this never deletes; removing a file here does not unpublish it")
 
