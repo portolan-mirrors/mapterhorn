@@ -45,6 +45,10 @@ SIGNALS = {"manifest": MANIFEST, "attribution": ATTRIBUTION, "mirrors": MIRRORS,
 USER_AGENT = "portolan-mirrors-mapterhorn-sync (+https://github.com/portolan-mirrors/mapterhorn)"
 # Be gentle with a volunteer-run server: a few requests at a time.
 WORKERS = 6
+# fetch_state() keeps the coverage.pmtiles it checksummed here, so the
+# per-item sources and the footprints come from exactly those bytes.
+COVERAGE_LOCAL = Path(__file__).resolve().parent.parent / "work" / "coverage" / "coverage.pmtiles"
+COVERAGE_EXTENT = 4096
 # The zoom of the subpyramid tiles: 6-<x>-<y>.pmtiles covers one zoom-6 tile.
 SUBPYRAMID_ZOOM = 6
 STATE_SCHEMA = 1
@@ -92,14 +96,54 @@ def get_json(url: str) -> tuple[object, str]:
     return json.loads(body), "1220" + hashlib.sha256(body).hexdigest()
 
 
-def sha256_url(url: str) -> tuple[str, int]:
-    """Stream a URL once: its sha256 multihash and byte count."""
+def download(url: str, path: Path) -> tuple[str, int]:
+    """Stream a URL once into ``path``: its sha256 multihash and byte count."""
     digest, size = hashlib.sha256(), 0
-    with _request(url) as resp:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(path.suffix + ".part")
+    with _request(url) as resp, part.open("wb") as out:
         for chunk in iter(lambda: resp.read(1 << 20), b""):
             digest.update(chunk)
+            out.write(chunk)
             size += len(chunk)
+    part.replace(path)
     return "1220" + digest.hexdigest(), size
+
+
+def tile_polygons(data: bytes) -> list[tuple[str, object]]:
+    """The ``coverage`` layer of one coverage.pmtiles tile, as (source, polygon).
+
+    Polygons stay in tile units (y up, 0 to 4096) and are clipped to the
+    tile: tiles carry a buffer past their edges, and a source that reaches
+    only into the buffer is not in the tile. Only pieces with area are kept.
+    """
+    import mapbox_vector_tile
+    import shapely
+    from shapely.geometry import shape
+
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    layer = mapbox_vector_tile.decode(data).get("coverage", {})
+    if layer.get("extent", COVERAGE_EXTENT) != COVERAGE_EXTENT:
+        raise SystemExit(f"a coverage tile has extent {layer.get('extent')}")
+    out = []
+    for feat in layer.get("features", []):
+        sid = feat["properties"].get("source")
+        geom = shape(feat["geometry"])
+        if not isinstance(sid, str) or geom.geom_type not in ("Polygon", "MultiPolygon"):
+            continue
+        geom = shapely.clip_by_rect(geom.buffer(0), 0, 0, COVERAGE_EXTENT, COVERAGE_EXTENT)
+        if not geom.is_empty and geom.area > 0:
+            out.append((sid, geom))
+    return out
+
+
+def coverage_reader(path: Path = COVERAGE_LOCAL):
+    """A pmtiles Reader over the local coverage.pmtiles, and its open file."""
+    from pmtiles.reader import MmapSource, Reader
+
+    handle = path.open("rb")
+    return Reader(MmapSource(handle)), handle
 
 
 def subpyramid_tile(name: str) -> tuple[int, int, int] | None:
@@ -127,31 +171,21 @@ class _RangeReader:
             return resp.read()
 
 
-def coverage_sources(tiles: list[tuple[int, int, int]]) -> dict[str, list[str]]:
+def coverage_sources(tiles: list[tuple[int, int, int]],
+                     path: Path = COVERAGE_LOCAL) -> dict[str, list[str]]:
     """The source ids in coverage.pmtiles' ``coverage`` layer, per zoom-6 tile.
 
-    Read from the zoom-6 tile with the same address as each subpyramid, which
-    holds every source polygon that reaches into it at that zoom's
+    Read from the zoom-6 tile with the same address as each subpyramid: the
+    sources with a polygon inside it (not only in its buffer) at that zoom's
     simplification. Keys are ``z-x-y``.
     """
-    import mapbox_vector_tile
-    from pmtiles.reader import Reader
-
-    reader = Reader(_RangeReader(COVERAGE))
-    reader.header()  # fail fast on a bad archive, before the pool starts
-
-    def one(tile):
-        data = reader.get(*tile)
-        if not data:
-            return tile, []
-        if data[:2] == b"\x1f\x8b":
-            data = gzip.decompress(data)
-        layers = mapbox_vector_tile.decode(data)
-        found = {f["properties"].get("source") for f in layers.get("coverage", {}).get("features", [])}
-        return tile, sorted(s for s in found if isinstance(s, str))
-
-    with ThreadPoolExecutor(WORKERS) as pool:
-        return {f"{z}-{x}-{y}": srcs for (z, x, y), srcs in pool.map(one, tiles)}
+    reader, handle = coverage_reader(path)
+    with handle:
+        out = {}
+        for z, x, y in tiles:
+            data = reader.get(z, x, y)
+            out[f"{z}-{x}-{y}"] = sorted({sid for sid, _ in tile_polygons(data)}) if data else []
+        return out
 
 
 def fetch_state(signals: dict | None = None) -> dict:
@@ -181,12 +215,12 @@ def fetch_state(signals: dict | None = None) -> dict:
             raise SystemExit(f"{i['name']}: unexpected url {i['url']}")
     with ThreadPoolExecutor(WORKERS) as pool:
         heads = dict(zip(names, pool.map(head, [i["url"] for i in items])))
-    wrong = [n for n in names if heads[n]["size"] != next(i["size"] for i in items if i["name"] == n)]
+    wrong = [i["name"] for i in items if heads[i["name"]]["size"] != i["size"]]
     if wrong:
         raise SystemExit(f"the server's sizes disagree with download_urls.json for {len(wrong)} "
                          f"archive(s), e.g. {wrong[:3]}; the release is probably still uploading")
     tiles = [subpyramid_tile(n) for n in names if n != "planet.pmtiles"]
-    coverage_sha, coverage_size = sha256_url(COVERAGE)
+    coverage_sha, coverage_size = download(COVERAGE, COVERAGE_LOCAL)
     if coverage_size != signals["coverage"]["size"]:
         raise SystemExit("coverage.pmtiles changed while it was being read; retry")
     return {

@@ -47,7 +47,7 @@ def main() -> int:
     if args.via_proxy:
         config = publish.via_proxy(config)
     bucket, prefix = publish.split_s3_uri(config["write_prefix"])
-    path = checked_state()
+    path = checked_state(STATE)
     key = f"{prefix}/sync/state.json"
     print(f"  {'upload' if args.confirm else 'would upload'}  s3://{bucket}/{key}")
     if not args.confirm:

@@ -54,14 +54,16 @@ def decode(webp: bytes):
     return np.round(elev).astype("int16")
 
 
-def build(out: Path, zoom: int = ZOOM) -> dict:
+def build(out: Path, zoom: int = ZOOM, reader=None) -> dict:
+    """Decode every zoom-``zoom`` tile of planet.pmtiles (or of ``reader``, a
+    pmtiles Reader, in tests) into an int16 COG at ``out``."""
     import numpy as np
     import rasterio
     from pmtiles.reader import Reader
     from rasterio.shutil import copy as rio_copy
     from rasterio.transform import from_origin
 
-    reader = Reader(upstream._RangeReader(upstream.PLANET))
+    reader = reader or Reader(upstream._RangeReader(upstream.PLANET))
     header = reader.header()
     if not header["min_zoom"] <= zoom <= header["max_zoom"]:
         raise SystemExit(f"planet.pmtiles holds zoom {header['min_zoom']} to "
@@ -76,7 +78,11 @@ def build(out: Path, zoom: int = ZOOM) -> dict:
                "predictor": 2, "BIGTIFF": "IF_SAFER"}
     tiles = [(x, y) for y in range(n) for x in range(n)]
     missing = 0
-    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+    # The scratch raster stays outside catalog/, so a crash never leaves it
+    # where the publisher would upload it.
+    scratch = ROOT / "work" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
         raw = Path(tmp) / "raw.tif"
         with rasterio.open(raw, "w", **profile) as dst:
             def fetch(xy):

@@ -82,6 +82,14 @@ def render(port: int, style: dict, bbox: str, size: int) -> bytes:
         return resp.read()
 
 
+def draws_something(port: int, style: dict, bbox: str) -> bool:
+    """The blank gate: the data layers change the image."""
+    probe = render(port, with_basemap(style, basemap=False), bbox, 256)
+    blank = render(port, with_basemap(style, data=False, basemap=False), bbox, 256)
+    return hashlib.sha256(probe).digest() != hashlib.sha256(blank).digest() \
+        and len(probe) >= len(blank) * 1.15
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=13597)
@@ -91,22 +99,17 @@ def main() -> int:
     for cid in args.collections:
         if cid == "icon":
             coll, name, bbox, size = ICON
-            style = json.loads((CATALOG / coll / "styles" / f"{name}.json").read_text())
-            png = render(args.port, with_basemap(style, basemap=False), bbox, size)
-            (CATALOG / "_assets" / "icon.png").write_bytes(png)
-            print(f"ok   icon: {len(png)} bytes")
-            continue
-        name, bbox, why = FRAMES[cid]
-        style = json.loads((CATALOG / cid / "styles" / f"{name}.json").read_text())
-        probe = render(args.port, with_basemap(style, basemap=False), bbox, 256)
-        blank = render(args.port, with_basemap(style, data=False, basemap=False), bbox, 256)
-        if hashlib.sha256(probe).digest() == hashlib.sha256(blank).digest() \
-                or len(probe) < len(blank) * 1.15:
+            out, basemap, why = CATALOG / "_assets" / "icon.png", False, "the catalog icon"
+        else:
+            name, bbox, why = FRAMES[cid]
+            coll, size, out, basemap = cid, SIZE, CATALOG / cid / "thumbnail.png", True
+        style = json.loads((CATALOG / coll / "styles" / f"{name}.json").read_text())
+        if not draws_something(args.port, style, bbox):
             failed.append(cid)
-            print(f"FAIL {cid}: the data layers drew nothing at {bbox}")
+            print(f"FAIL {cid}: the data layers drew nothing at {bbox}; {out.name} kept")
             continue
-        png = render(args.port, with_basemap(style), bbox, SIZE)
-        (CATALOG / cid / "thumbnail.png").write_bytes(png)
+        png = render(args.port, with_basemap(style, basemap=basemap), bbox, size)
+        out.write_bytes(png)
         print(f"ok   {cid}: {len(png)} bytes, {why}")
     return 1 if failed else 0
 

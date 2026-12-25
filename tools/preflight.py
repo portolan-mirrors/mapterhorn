@@ -6,12 +6,14 @@ tools/publish.py calls ``problems()`` before any upload, dry run included:
   collections, and no ``TODO(setup)`` survives in the root documents;
 * the local state can be built from and is the one the tree was built from
   (the root's ``updated`` equals the state's ``fetched``);
-* the terrain collection has its generated ``items.parquet``;
+* the terrain collection has its generated ``items.parquet``, and the items
+  reachable from it through child and item links are exactly the state's
+  subpyramids, each Feature's ``id`` matching, and the index's rows;
 * every local asset under ``catalog/`` (index, overview, footprints,
   thumbnails, styles) matches the size and sha256 its collection declares.
-  The overview and the footprints may be absent: a tree built from the
-  published state has no local copy, nothing is uploaded for them, and the
-  published files are the ones the state describes.
+  The overview and the footprints may be absent only when the published
+  state records the same checksum for them: then the published file is the
+  one the metadata describes. A new or changed derived file must be local.
 
     python tools/preflight.py      # prints the problems, exits 1 if any
 """
@@ -36,8 +38,58 @@ def sha256_multihash(path: Path) -> str:
     return "1220" + digest.hexdigest()
 
 
-def problems(base: Path, state_path: Path | None = None) -> list[str]:
+def reachable_items(cpath: Path) -> tuple[dict[str, str], list[str]]:
+    """Every item reachable from a collection through its child and item links.
+
+    Returns {Feature id: path} and the problems met on the way (a dangling
+    link, an id twice, a Feature whose id is not its file's name).
+    """
+    items: dict[str, str] = {}
+    out: list[str] = []
+    todo, seen = [cpath.resolve()], set()
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        for lk in json.loads(path.read_text()).get("links", []):
+            if lk.get("rel") not in ("child", "item") or "://" in lk.get("href", ""):
+                continue
+            target = (path.parent / lk["href"]).resolve()
+            if not target.is_file():
+                out.append(f"{path.relative_to(cpath.parent.parent)} links a missing {lk['href']}")
+            elif lk["rel"] == "child":
+                todo.append(target)
+            else:
+                fid = json.loads(target.read_text()).get("id")
+                if fid != target.stem:
+                    out.append(f"{target.name} holds the Feature {fid!r}")
+                if fid in items:
+                    out.append(f"the item {fid} is linked twice")
+                items[fid] = str(target)
+    return items, out
+
+
+def published_state() -> dict | None:
+    """The state the bucket says the published catalog was built from."""
+    import urllib.request
+
     import build_catalog
+
+    try:
+        with urllib.request.urlopen(f"{build_catalog.PUBLIC}/sync/state.json", timeout=60) as r:
+            return json.loads(r.read())
+    except Exception:  # noqa: BLE001 - absent or unreadable both mean "no baseline"
+        return None
+
+
+def problems(base: Path, state_path: Path | None = None,
+             published: dict | None | bool = False) -> list[str]:
+    """``published`` is the published state, None when there is none, or
+    False (the default) to fetch it only if a derived file is absent."""
+    import build_catalog
+    import pyarrow.parquet as pq
+    import upstream
 
     out = []
     root_path = base / "catalog.json"
@@ -62,8 +114,21 @@ def problems(base: Path, state_path: Path | None = None) -> list[str]:
         out += [f"state: {p}" for p in build_catalog.state_problems(state)]
         if state.get("fetched") != root.get("updated"):
             out.append("the tree was not built from the local state; rebuild it")
-    if not (base / "terrain" / "items.parquet").exists():
+    index = base / "terrain" / "items.parquet"
+    if not index.exists():
         out.append("terrain/items.parquet is missing; build the tree first")
+    elif state_path.exists() and (base / "terrain" / "collection.json").exists():
+        expected = sorted(f"{z}-{x}-{y}" for z, x, y in
+                          (upstream.subpyramid_tile(i["name"])
+                           for i in state["manifest"]["doc"]["items"]
+                           if i["name"] != "planet.pmtiles"))
+        items, walk = reachable_items(base / "terrain" / "collection.json")
+        out += [f"terrain: {p}" for p in walk]
+        if sorted(items) != expected:
+            out.append(f"terrain: {len(items)} reachable items, the state has {len(expected)} "
+                       "subpyramids; rebuild the tree")
+        if sorted(pq.read_table(index, columns=["id"]).column("id").to_pylist()) != expected:
+            out.append("terrain: items.parquet rows differ from the state's subpyramids")
     for cid in COLLECTIONS:
         cpath = base / cid / "collection.json"
         if not cpath.exists():
@@ -78,6 +143,13 @@ def problems(base: Path, state_path: Path | None = None) -> list[str]:
             if not path.is_file():
                 if (cid, key) not in OPTIONAL_LOCAL:
                     out.append(f"{cid}: the {key} asset {href} is missing")
+                    continue
+                if published is False:
+                    published = published_state()
+                record = (published or {}).get("overview" if cid == "terrain" else "footprints")
+                if (record or {}).get("checksum") != asset.get("file:checksum"):
+                    out.append(f"{cid}: {href} is absent and the published one is not the file "
+                               "the metadata describes; build it locally before publishing")
                 continue
             if path.stat().st_size != asset.get("file:size") \
                     or sha256_multihash(path) != asset.get("file:checksum"):

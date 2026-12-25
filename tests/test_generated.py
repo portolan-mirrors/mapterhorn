@@ -6,8 +6,9 @@ first). Checks, for every collection the root links:
 
 * a collection with items has ``items.parquet``, registered with the
   ``collection-mirror`` role, with the stac-geoparquet columns, and one row
-  per item. The item ids in the parquet, the item files and the subcatalog
-  item links are the same set, and equal the subpyramids in the state;
+  per item. The item ids in the parquet, the item files on disk and the
+  Feature ids reachable from the collection through child and item links are
+  the same set, and equal the subpyramids in the state;
 * a collection with no items carries its data at collection level (the
   single-file layout, PORTO-CORE-017, rashid PTL-COL-001) and is exempt from
   items.parquet. It must then have a data asset of its own.
@@ -21,6 +22,7 @@ import pyarrow.parquet as pq
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_catalog  # noqa: E402
+import preflight  # noqa: E402
 import upstream  # noqa: E402
 
 CATALOG = ROOT / "catalog"
@@ -29,15 +31,15 @@ REQUIRED = {"id", "stac_version", "assets", "bbox", "geometry", "collection"}
 failures = []
 
 
-def items_under(cdir: Path) -> tuple[list[str], list[str]]:
+def items_under(cpath: Path) -> tuple[list[str], list[str]]:
+    """The item files on disk under a collection, and the Feature ids
+    reachable from it through child and item links (read from the Features)."""
+    cdir = cpath.parent
     files = sorted(p.stem for p in cdir.rglob("*.json")
                    if p.stem == p.parent.name and p.parent != cdir)
-    links = []
-    for sub in cdir.rglob("catalog.json"):
-        for lk in json.loads(sub.read_text())["links"]:
-            if lk["rel"] == "item":
-                links.append((sub.parent / lk["href"]).resolve().stem)
-    return files, sorted(links)
+    reached, walk = preflight.reachable_items(cpath)
+    failures.extend(f"{cpath.parent.name}: {p}" for p in walk)
+    return files, sorted(reached)
 
 
 state = json.loads(build_catalog.STATE.read_text())
@@ -50,7 +52,7 @@ for href in [lk["href"] for lk in root["links"] if lk["rel"] == "child"]:
     cdir = cpath.parent
     coll = json.loads(cpath.read_text())
     cid = coll["id"]
-    files, links = items_under(cdir)
+    files, links = items_under(cpath)
     if not files and not links:
         # Single-file layout: exempt from items.parquet, data at collection level.
         if not any("data" in a.get("roles", []) for a in coll["assets"].values()):

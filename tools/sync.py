@@ -102,8 +102,19 @@ def main() -> int:
         if again != signals:
             raise SystemExit("the download server changed during the run "
                              f"({signal_changes(signals, again)}); the next run retries")
+        # The new state becomes the local baseline only once the tree built
+        # from it is complete; a failed build restores the old one, so the
+        # next run sees the change again and retries.
+        previous = build_catalog.STATE.read_bytes() if build_catalog.STATE.exists() else None
         upstream.write_json(build_catalog.STATE, state)
-        build_catalog.build()
+        try:
+            build_catalog.build()
+        except BaseException:
+            if previous is None:
+                build_catalog.STATE.unlink(missing_ok=True)
+            else:
+                build_catalog.STATE.write_bytes(previous)
+            raise
         summary.update(changed=True, version=state["manifest"]["doc"]["version"])
     SUMMARY.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY.write_text(json.dumps(summary, indent=1) + "\n")
