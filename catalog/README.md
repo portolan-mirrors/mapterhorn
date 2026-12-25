@@ -43,7 +43,7 @@ the project itself ([FAQ](https://mapterhorn.com/faq)).
 - Checksums: each terrain archive's `file:checksum` is the md5sum Mapterhorn
   publishes in `download_urls.json`, as a multihash; this mirror did not
   download those archives to check them. `coverage.pmtiles` has no published
-  checksum, so the sync downloads it (about 340 MB) and records its sha256.
+  checksum, so the sync downloads it and records its sha256.
   The derived files carry the sha256 of the bytes this mirror built.
 - Updates: a weekly job probes the download server and rebuilds the catalog
   when a new release appears. Each collection's `updated` is the time of the

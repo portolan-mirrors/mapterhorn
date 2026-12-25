@@ -16,7 +16,7 @@ ship terrain tiles for it.
 | Asset | What it is |
 |---|---|
 | `data` | `sources.parquet`, derived by this mirror. The footprints come from every zoom-6 tile of coverage.pmtiles, merged per source. |
-| `coverage-pmtiles` | Mapterhorn's `coverage.pmtiles`, zoom 0 to 14, linked in place. |
+| `coverage-pmtiles` | Mapterhorn's `coverage.pmtiles`, linked in place. |
 | `attribution`, `manifest` | Mapterhorn's `attribution.json` and `download_urls.json`, linked in place. |
 | `style-default` | Footprints coloured by the source's resolution class. Copernicus GLO-30, the base under everything, is not drawn. |
 | `style-licence` | Footprints coloured by licence family, a grouping this mirror makes from Mapterhorn's licence names: public domain or zero, Creative Commons Attribution, national open licence, other. A reading aid; the licence PDF governs. |

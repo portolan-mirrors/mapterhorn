@@ -45,40 +45,44 @@ import requests
 from PIL import Image
 from pmtiles.reader import Reader
 
-URL = "https://download.mapterhorn.com/planet.pmtiles"
 session = requests.Session()
 
 
-def get_bytes(offset, length):
-    r = session.get(URL, headers={"Range": f"bytes={offset}-{offset + length - 1}"})
-    r.raise_for_status()
-    return r.content
+def elevation(url, lat, lon, z):
+    def get_bytes(offset, length):
+        r = session.get(url, headers={"Range": f"bytes={offset}-{offset + length - 1}"})
+        r.raise_for_status()
+        return r.content
+
+    n = 2 ** z
+    fx = (lon + 180) / 360 * n
+    fy = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+    x, y = int(fx), int(fy)
+    tile = Reader(get_bytes).get(z, x, y)
+    if tile is None:  # open ocean, or above the archive's max zoom
+        raise SystemExit(f"no tile {z}/{x}/{y} in {url}: no stored elevation here")
+    img = Image.open(io.BytesIO(tile)).convert("RGB")
+    r, g, b = img.getpixel((int((fx - x) * img.width), int((fy - y) * img.height)))
+    print(f"tile {z}/{x}/{y} pixel RGB {(r, g, b)}: {r * 256 + g + b / 256 - 32768} m")
 
 
-lat, lon, z = 45.97639, 7.65861, 12  # the Matterhorn summit; zoom 12 is planet's max
-n = 2 ** z
-fx = (lon + 180) / 360 * n
-fy = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
-x, y = int(fx), int(fy)
-tile = Reader(get_bytes).get(z, x, y)
-if tile is None:  # open ocean, or above the archive's max zoom
-    raise SystemExit(f"no tile {z}/{x}/{y} in this archive: no stored elevation here")
-img = Image.open(io.BytesIO(tile)).convert("RGB")
-r, g, b = img.getpixel((int((fx - x) * img.width), int((fy - y) * img.height)))
-print(f"tile {z}/{x}/{y} pixel RGB {(r, g, b)}: {r * 256 + g + b / 256 - 32768} m")
+BASE = "https://download.mapterhorn.com"
+lat, lon = 45.97639, 7.65861  # the Matterhorn summit
+elevation(f"{BASE}/planet.pmtiles", lat, lon, 12)  # zoom 12 is planet's max
+elevation(f"{BASE}/6-33-22.pmtiles", lat, lon, 17)  # the subpyramid the next query finds
 ```
 
 Output:
 
 ```text
 tile 12/2135/1457 pixel RGB (145, 116, 128): 4468.5 m
+tile 17/68324/46642 pixel RGB (145, 123, 84): 4475.328125 m
 ```
 
 The summit is 4,478 m; a zoom-12 pixel is about 13 m across at this latitude,
-so the value is the pixel's height, not the peak's. For more detail, point
-`URL` at the subpyramid the next query names and use a zoom up to its
-`mapterhorn:max_zoom`. At zoom 17 in `6-33-22.pmtiles` the same point decodes
-to 4475.328125 m.
+so the value is the pixel's height, not the peak's. The second line reads the
+same point at zoom 17 from the subpyramid the next query names; any zoom up
+to its `mapterhorn:max_zoom` works.
 
 ## Find the subpyramid for a place
 

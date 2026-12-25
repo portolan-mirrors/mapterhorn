@@ -154,7 +154,7 @@
         "visual"
       ],
       "title": "coverage.pmtiles (Mapterhorn)",
-      "description": "Mapterhorn's vector tileset of source footprints, zoom 0 to 14, layer coverage with the attribute source. Linked in place.",
+      "description": "Mapterhorn's vector tileset of source footprints, layer coverage with the attribute source. Linked in place.",
       "file:size": 342050240,
       "file:checksum": "1220a662362eb2636685635e2f4db96698ed896b85c11c78081f59487a174cc1f2b0"
     },
