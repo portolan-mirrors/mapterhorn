@@ -975,14 +975,20 @@ def readme_facts(path: Path, text: str) -> None:
 
 
 def write_facts(state: State) -> None:
+    def zoom(value: object) -> int:
+        # Upstream values enter a README: only a plain integer zoom may.
+        if type(value) is not int or not 0 <= value <= 30:
+            raise SystemExit(f"download_urls.json has a zoom that is not an integer: {value!r}")
+        return value
+
+    planet = state.archives["planet.pmtiles"]
     subs = sorted(n for n in state.archives if n != "planet.pmtiles")
     written = sorted(state.heads[n]["last_modified"] for n in subs)
-    zooms = sorted({state.archives[n]["max_zoom"] for n in subs})
+    zooms = sorted({zoom(state.archives[n]["max_zoom"]) for n in subs})
     version = cell(state.version)
     readme_facts(CATALOG / "terrain" / "README.md", (
         f"Release {version}, synced {day(state.fetched)}: `planet.pmtiles` "
-        f"(zoom {state.archives['planet.pmtiles']['min_zoom']} to "
-        f"{state.archives['planet.pmtiles']['max_zoom']}, "
+        f"(zoom {zoom(planet['min_zoom'])} to {zoom(planet['max_zoom'])}, "
         f"{state.archives['planet.pmtiles']['size'] / 1e9:,.0f} GB, written "
         f"{day(state.heads['planet.pmtiles']['last_modified'])}) and {len(subs)} subpyramids, "
         f"written {day(written[0])} to {day(written[-1])}, with max zooms {zooms[0]} to "

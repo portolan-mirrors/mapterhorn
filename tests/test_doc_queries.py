@@ -33,7 +33,9 @@ LOCAL = os.environ.get("DOCS_BASE")
 FENCE = re.compile(r"<!-- doc-query: (duckdb|python) -->\s*```(?:sql|python)\n(.*?)```"
                    r"(?:\s*Output:\s*```text\n(.*?)```)?", re.S)
 CLAIM = re.compile(r"<!-- claim-check:\s*(.*?)-->", re.S)
-GENERATED = re.compile(r"<!-- generated:facts -->.*?<!-- /generated:facts -->", re.S)
+# Greedy: everything from the first opening marker to the last closing one is
+# dropped, so text inside a generated block cannot close it early.
+GENERATED = re.compile(r"<!-- generated:facts -->.*<!-- /generated:facts -->", re.S)
 # The hand-written guides, the only Markdown whose code runs.
 GUIDES = ["README.md", "AGENTS.md", "terrain/README.md", "terrain/AGENTS.md",
           "coverage/README.md", "coverage/AGENTS.md"]

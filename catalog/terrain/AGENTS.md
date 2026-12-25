@@ -81,8 +81,9 @@ tile 17/68324/46642 pixel RGB (145, 123, 84): 4475.328125 m
 
 The summit is 4,478 m; a zoom-12 pixel is about 13 m across at this latitude,
 so the value is the pixel's height, not the peak's. The second line reads the
-same point at zoom 17 from the subpyramid the next query names; any zoom up
-to its `mapterhorn:max_zoom` works.
+same point at zoom 17 from the subpyramid the next query names. A subpyramid
+holds zooms `mapterhorn:min_zoom` (13) to `mapterhorn:max_zoom`; read zooms 0
+to 12 from `planet.pmtiles`.
 
 ## Find the subpyramid for a place
 
