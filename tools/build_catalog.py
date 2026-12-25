@@ -89,13 +89,17 @@ EXT = {
     "render": "https://stac-extensions.github.io/render/v2.0.0/schema.json",
 }
 
-# How a raster client (portolan-browser, titiler) colours the int16 overview.
-# The sea is stored as 0 m and covers about a third of the valid pixels, so 0
-# is the render's nodata and the basemap shows through; land at exactly 0 m
-# is lost with it. The low end of the range sits a quarter of the ramp below
-# 1 m (lo = -(0.25/0.75) * hi), so the lowest land is teal, not viridis's
-# near-black purple; heights above 3,000 m (the ice domes, Tibet, the Andes)
-# share its top colour.
+# How portolan-browser colours the int16 overview. The sea is stored as 0 m
+# inside stored tiles (about a third of the valid pixels), so 0 is the
+# render's nodata and the basemap shows through; land at exactly 0 m is lost
+# with it. The browser also keeps the file's own nodata (-32768, the open
+# ocean where planet.pmtiles has no tile) transparent. titiler replaces the
+# file nodata with the render's, so a titiler client gets the absent tiles as
+# the ramp's low end; it should pass nodata=-32768 itself (0 m sea is then
+# coloured). The range's low end sits a quarter of the ramp below 1 m
+# (lo = -(0.25/0.75) * hi), so 1 m is teal rather than viridis's near-black
+# purple and land below sea level (to -432 m) is darker; heights above
+# 3,000 m (the ice domes, Tibet, the Andes) share its top colour.
 OVERVIEW_RENDER_MAX = 3000
 OVERVIEW_RENDER_MIN = -OVERVIEW_RENDER_MAX / 3
 
@@ -610,7 +614,7 @@ def terrain(state: State) -> dict:
         ["portolan", "file", "proj", "raster", "alternate", "item-assets", "web-map-links",
          "contacts", "render"])
     coll["renders"] = {"elevation": {
-        "title": f"Elevation, viridis, 1 to {OVERVIEW_RENDER_MAX:,} m (sea transparent)",
+        "title": f"Elevation, viridis, up to {OVERVIEW_RENDER_MAX:,} m (0 m transparent)",
         "assets": ["overview"],
         "rescale": [[OVERVIEW_RENDER_MIN, OVERVIEW_RENDER_MAX]],
         "colormap_name": "viridis",

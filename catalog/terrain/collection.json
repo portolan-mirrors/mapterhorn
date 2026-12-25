@@ -85,7 +85,7 @@
   },
   "renders": {
     "elevation": {
-      "title": "Elevation, viridis, 1 to 3,000 m (sea transparent)",
+      "title": "Elevation, viridis, up to 3,000 m (0 m transparent)",
       "assets": [
         "overview"
       ],
