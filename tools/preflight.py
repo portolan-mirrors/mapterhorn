@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 COLLECTIONS = ("terrain", "coverage")
 OPTIONAL_LOCAL = {("terrain", "overview"), ("coverage", "data")}
+DERIVED_HREF = {("terrain", "overview"): "./elevation-z6.tif",
+                ("coverage", "data"): "./sources.parquet"}
 
 
 def sha256_multihash(path: Path) -> str:
@@ -61,7 +63,12 @@ def reachable_items(cpath: Path) -> tuple[dict[str, str], list[str]]:
             elif lk["rel"] == "child":
                 todo.append(target)
             else:
-                fid = json.loads(target.read_text()).get("id")
+                doc = json.loads(target.read_text())
+                fid = doc.get("id") if isinstance(doc, dict) else None
+                if not isinstance(doc, dict) or doc.get("type") != "Feature" \
+                        or not isinstance(fid, str):
+                    out.append(f"{target.name} is not a STAC Item (a Feature with a string id)")
+                    continue
                 if fid != target.stem:
                     out.append(f"{target.name} holds the Feature {fid!r}")
                 if fid in items:
@@ -107,21 +114,23 @@ def problems(base: Path, state_path: Path | None = None,
     if children != expected:
         out.append(f"the root's children are {children}, expected {expected}")
     state_path = state_path or build_catalog.STATE
+    state_ok = False
     if not state_path.exists():
         out.append(f"no state at {state_path}; build the tree first")
     else:
         state = json.loads(state_path.read_text())
-        out += [f"state: {p}" for p in build_catalog.state_problems(state)]
+        bad = build_catalog.state_problems(state)
+        out += [f"state: {p}" for p in bad]
+        state_ok = not bad
         if state.get("fetched") != root.get("updated"):
             out.append("the tree was not built from the local state; rebuild it")
     index = base / "terrain" / "items.parquet"
     if not index.exists():
         out.append("terrain/items.parquet is missing; build the tree first")
-    elif state_path.exists() and (base / "terrain" / "collection.json").exists():
-        expected = sorted(f"{z}-{x}-{y}" for z, x, y in
-                          (upstream.subpyramid_tile(i["name"])
-                           for i in state["manifest"]["doc"]["items"]
-                           if i["name"] != "planet.pmtiles"))
+    elif state_ok and (base / "terrain" / "collection.json").exists():
+        tiles = [upstream.subpyramid_tile(i["name"]) for i in state["manifest"]["doc"]["items"]
+                 if i["name"] != "planet.pmtiles"]
+        expected = sorted(f"{z}-{x}-{y}" for z, x, y in (t for t in tiles if t))
         items, walk = reachable_items(base / "terrain" / "collection.json")
         out += [f"terrain: {p}" for p in walk]
         if sorted(items) != expected:
@@ -147,7 +156,13 @@ def problems(base: Path, state_path: Path | None = None,
                 if published is False:
                     published = published_state()
                 record = (published or {}).get("overview" if cid == "terrain" else "footprints")
-                if (record or {}).get("checksum") != asset.get("file:checksum"):
+                declared = asset.get("file:checksum")
+                # The published state names no href, so the exemption holds
+                # only at the one path the generator writes the file to.
+                if href != DERIVED_HREF[(cid, key)]:
+                    out.append(f"{cid}: {href} is absent and is not the published "
+                               f"{DERIVED_HREF[(cid, key)]}; build it locally before publishing")
+                elif not declared or (record or {}).get("checksum") != declared:
                     out.append(f"{cid}: {href} is absent and the published one is not the file "
                                "the metadata describes; build it locally before publishing")
                 continue

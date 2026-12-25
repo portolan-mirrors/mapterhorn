@@ -138,6 +138,29 @@ def tile_polygons(data: bytes) -> list[tuple[str, object]]:
     return out
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return "1220" + digest.hexdigest()
+
+
+def ensure_coverage(checksum: str, path: Path = COVERAGE_LOCAL) -> Path:
+    """The local coverage.pmtiles, verified to be the bytes a state recorded.
+
+    A missing or stale copy is downloaded again; if the server no longer
+    serves those bytes, stop rather than mix another archive with the state.
+    """
+    if path.exists() and sha256_file(path) == checksum:
+        return path
+    got, _ = download(COVERAGE, path)
+    if got != checksum:
+        raise SystemExit("coverage.pmtiles on the server is no longer the file the state "
+                         "records; run tools/sync.py to fetch a new state")
+    return path
+
+
 def coverage_reader(path: Path = COVERAGE_LOCAL):
     """A pmtiles Reader over the local coverage.pmtiles, and its open file."""
     from pmtiles.reader import MmapSource, Reader

@@ -73,7 +73,7 @@ def build(state: dict, out: Path) -> dict:
     import geopandas as gpd
 
     sources = {s["source"]: s for s in state["attribution"]["doc"]}
-    geoms = footprints()
+    geoms = footprints(upstream.ensure_coverage(state["coverage"]["checksum"]))
     unknown = sorted(set(geoms) - set(sources))
     if unknown:
         raise SystemExit(f"coverage.pmtiles names sources attribution.json lacks: {unknown}")

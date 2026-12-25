@@ -65,6 +65,19 @@ with tempfile.TemporaryDirectory() as t:
     check(any("holds the Feature" in p for p in found(base)), "a mismatched Feature id is refused")
 
     base = fresh(tmp)
+    item = next((base / "terrain").rglob("6-*-*.json"))
+    item.write_text(json.dumps({"id": item.stem}))
+    check(any("not a STAC Item" in p for p in found(base)), "an id-only object is refused")
+
+    base = fresh(tmp)
+    coll = base / "coverage" / "collection.json"
+    doc = json.loads(coll.read_text())
+    doc["assets"]["data"]["href"] = "./renamed.parquet"
+    coll.write_text(json.dumps(doc))
+    check(any("renamed.parquet is absent" in p for p in found(base)),
+          "an absent derived file at a new path is refused")
+
+    base = fresh(tmp)
     check(any("elevation-z6.tif is absent" in p for p in found(base, None)),
           "an absent overview with no published state is refused")
     other = json.loads(json.dumps(published))

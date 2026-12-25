@@ -138,6 +138,32 @@ with tempfile.TemporaryDirectory() as t:
         (build_catalog.STATE, sync.FOOTPRINTS, upstream.probe, upstream.fetch_state,
          make_overview.build, make_coverage.build, build_catalog.build, sys.argv) = saved
 
+# --- the footprints read only the coverage bytes the state records ----------
+with tempfile.TemporaryDirectory() as t:
+    cached = Path(t) / "coverage.pmtiles"
+    cached.write_bytes(b"recorded")
+    recorded = upstream.sha256_file(cached)
+    fetched = []
+    real_download = upstream.download
+
+    def fake_download(url, path, payload=b"newer"):
+        fetched.append(url)
+        path.write_bytes(payload)
+        return upstream.sha256_file(path), len(payload)
+    try:
+        upstream.download = fake_download
+        check(upstream.ensure_coverage(recorded, cached) == cached and fetched == [],
+              "a cached archive with the recorded checksum is used as is")
+        cached.write_bytes(b"stale")
+        try:
+            upstream.ensure_coverage(recorded, cached)
+            check(False, "a stale archive the server no longer serves is refused")
+        except SystemExit:
+            check(fetched == [upstream.COVERAGE],
+                  "a stale archive is fetched again, and refused when it still differs")
+    finally:
+        upstream.download = real_download
+
 # --- publish_state: the guard, the dry run, the one upload ------------------
 import publish  # noqa: E402
 import publish_state  # noqa: E402
@@ -174,6 +200,15 @@ if state_path.exists():
             check(len(uploads) == 1 and uploads[0][0] == str(state_path)
                   and uploads[0][2] == f"{prefix}/sync/state.json",
                   "a confirmed run uploads the state once, to sync/state.json")
+            real_config = publish.load_config
+            try:
+                publish.load_config = lambda: dict(real_config(), write_prefix="s3://bucket")
+                uploads.clear()
+                publish_state.main()
+                check(uploads == [(str(state_path), "bucket", "sync/state.json")],
+                      "a bucket-only prefix uploads to sync/state.json, no leading slash")
+            finally:
+                publish.load_config = real_config
         finally:
             (build_catalog.CATALOG, publish_state.STATE, publish.s3_client,
              publish.aws_session, sys.argv) = saved
