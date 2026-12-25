@@ -95,6 +95,7 @@ check(found["crossing"].bounds[2] <= 4096, "a polygon crossing the edge is clipp
 import tempfile  # noqa: E402
 import make_coverage  # noqa: E402
 import make_overview  # noqa: E402
+import publish  # noqa: E402
 
 with tempfile.TemporaryDirectory() as t:
     tmp = Path(t)
@@ -108,6 +109,8 @@ with tempfile.TemporaryDirectory() as t:
         old = {"signals": SIG, "overview": {"planet_etag": "e-planet"},
                "footprints": {"coverage_etag": "e-coverage", "attribution_checksum": "a"}}
         build_catalog.STATE.write_text(json.dumps(old))
+        publish_s3_etag = publish.s3_etag
+        publish.s3_etag = lambda path: "e"
         new_sig = copy.deepcopy(SIG)
         new_sig["manifest"]["etag"] = "new"
         upstream.probe = lambda: copy.deepcopy(new_sig)
@@ -135,6 +138,7 @@ with tempfile.TemporaryDirectory() as t:
             pass
         check(not build_catalog.STATE.exists(), "a failed first build leaves no state")
     finally:
+        publish.s3_etag = publish_s3_etag
         (build_catalog.STATE, sync.FOOTPRINTS, upstream.probe, upstream.fetch_state,
          make_overview.build, make_coverage.build, build_catalog.build, sys.argv) = saved
 
@@ -165,7 +169,6 @@ with tempfile.TemporaryDirectory() as t:
         upstream.download = real_download
 
 # --- publish_state: the guard, the dry run, the one upload ------------------
-import publish  # noqa: E402
 import publish_state  # noqa: E402
 
 if state_path.exists():
@@ -195,13 +198,13 @@ if state_path.exists():
             publish_state.main()
             check(uploads == [], "a dry run uploads nothing")
             sys.argv = ["publish_state.py", "--confirm"]
-            publish_state.main()
-            _, prefix = publish.split_s3_uri(publish.load_config()["write_prefix"])
-            check(len(uploads) == 1 and uploads[0][0] == str(state_path)
-                  and uploads[0][2] == f"{prefix}/sync/state.json",
-                  "a confirmed run uploads the state once, to sync/state.json")
             real_config = publish.load_config
             try:
+                publish.load_config = lambda: dict(real_config(), write_prefix="s3://bucket/a/b")
+                uploads.clear()
+                publish_state.main()
+                check(uploads == [(str(state_path), "bucket", "a/b/sync/state.json")],
+                      "a confirmed run uploads the state once, to <prefix>/sync/state.json")
                 publish.load_config = lambda: dict(real_config(), write_prefix="s3://bucket")
                 uploads.clear()
                 publish_state.main()

@@ -205,6 +205,13 @@ def multipart_etag(path: Path, part_size: int = PART_SIZE) -> str:
     return f"{hashlib.md5(b''.join(digests)).hexdigest()}-{len(digests)}"  # noqa: S324
 
 
+def s3_etag(path: Path) -> str:
+    """The ETag the bucket gives ``path`` once this script uploads it."""
+    if path.stat().st_size >= PART_SIZE:
+        return multipart_etag(path)
+    return md5(path)
+
+
 def is_unchanged(upload: Upload, index: dict[str, tuple[int, str]]) -> bool:
     """True when the object already matches the local bytes.
 

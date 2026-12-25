@@ -28,6 +28,10 @@ def check(cond, what):
 
 state = json.loads(build_catalog.STATE.read_text())
 published = {"overview": state["overview"], "footprints": state["footprints"]}
+# The served objects are checked with a HEAD request; here, a fake server
+# that serves what the state records unless SERVED says otherwise.
+SERVED = {}
+preflight.served_matches = lambda url, record: SERVED.get(url.rsplit("/", 1)[-1], True)
 skip = shutil.ignore_patterns("elevation-z6.tif", "sources.parquet")
 
 
@@ -84,6 +88,10 @@ with tempfile.TemporaryDirectory() as t:
     other["footprints"]["checksum"] = "1220" + "0" * 64
     check(any("sources.parquet is absent" in p for p in found(base, other)),
           "an absent footprints file the published state does not describe is refused")
+    SERVED["elevation-z6.tif"] = False
+    check(any("elevation-z6.tif is absent" in p for p in found(base)),
+          "an absent overview whose served object differs from the state is refused")
+    SERVED.clear()
 
 if failures:
     raise SystemExit(1)

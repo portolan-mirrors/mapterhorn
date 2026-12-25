@@ -218,9 +218,10 @@ def state_problems(doc: object) -> list[str]:
     if not doc["attribution"].get("doc"):
         out.append("the attribution list is empty")
     for key in ("overview", "footprints"):
-        if not all(doc[key].get(k) for k in ("size", "checksum", "planet_etag" if key == "overview"
+        if not all(doc[key].get(k) for k in ("size", "checksum", "s3_etag",
+                                             "planet_etag" if key == "overview"
                                              else "coverage_etag")):
-            out.append(f"{key} lacks its size, checksum or upstream ETag")
+            out.append(f"{key} lacks its size, checksum, S3 ETag or upstream ETag")
     if doc["overview"].get("planet_etag") != doc["signals"]["planet"]["etag"]:
         out.append("the overview was built from another planet.pmtiles than the state describes")
     if doc["footprints"].get("coverage_etag") != doc["signals"]["coverage"]["etag"]:
@@ -880,7 +881,7 @@ def attribution_md(state: State) -> None:
         "a legal review: read the licence PDF of each source you use. A tile at zoom 12 or "
         "coarser can mix several sources. Each terrain item lists the sources that cover it in "
         "`mapterhorn:sources`, and the coverage collection maps the footprint of every source "
-        "that coverage.pmtiles includes.",
+        "that coverage.pmtiles has at zoom 6, the zoom this mirror reads.",
         "",
         *([f"coverage.pmtiles has no footprint at zoom 6 for {len(missing)} source(s): "
            + ", ".join(f"`{cell(m)}`" for m in sorted(missing))

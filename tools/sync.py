@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_catalog  # noqa: E402
 import make_coverage  # noqa: E402
 import make_overview  # noqa: E402
+import publish  # noqa: E402
 import upstream  # noqa: E402
 
 SUMMARY = ROOT / "work" / "sync" / "summary.json"
@@ -84,13 +85,14 @@ def main() -> int:
         state = upstream.fetch_state(signals)
         if overview_due(baseline, signals, args.force):
             record = make_overview.build(OVERVIEW)
-            state["overview"] = dict(record, planet_etag=signals["planet"]["etag"])
+            state["overview"] = dict(record, planet_etag=signals["planet"]["etag"],
+                                     s3_etag=publish.s3_etag(OVERVIEW))
             summary["rebuilt"].append("overview")
         else:
             state["overview"] = baseline["overview"]
         if footprints_due(baseline, state, args.force):
             record = make_coverage.build(state, FOOTPRINTS)
-            record.update(size=FOOTPRINTS.stat().st_size,
+            record.update(size=FOOTPRINTS.stat().st_size, s3_etag=publish.s3_etag(FOOTPRINTS),
                           checksum=build_catalog.sha256_file(FOOTPRINTS),
                           coverage_etag=signals["coverage"]["etag"],
                           attribution_checksum=state["attribution"]["checksum"])

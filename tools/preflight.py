@@ -11,9 +11,11 @@ tools/publish.py calls ``problems()`` before any upload, dry run included:
   subpyramids, each Feature's ``id`` matching, and the index's rows;
 * every local asset under ``catalog/`` (index, overview, footprints,
   thumbnails, styles) matches the size and sha256 its collection declares.
-  The overview and the footprints may be absent only when the published
-  state records the same checksum for them: then the published file is the
-  one the metadata describes. A new or changed derived file must be local.
+  The overview and the footprints may be absent only at their generated
+  path, when the published state records the same checksum for them and the
+  object served there has the S3 ETag and size that state records: then the
+  published file is the one the metadata describes. A new or changed
+  derived file must be local.
 
     python tools/preflight.py      # prints the problems, exits 1 if any
 """
@@ -90,6 +92,21 @@ def published_state() -> dict | None:
         return None
 
 
+def served_matches(url: str, record: dict) -> bool:
+    """The object at ``url`` has the ETag and size the state recorded for it."""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(url, method="HEAD")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            etag = (r.headers.get("ETag") or "").strip('"')
+            size = int(r.headers.get("Content-Length") or -1)
+    except Exception:  # noqa: BLE001 - unverifiable counts as not matching
+        return False
+    return bool(record.get("s3_etag")) and etag == record["s3_etag"] \
+        and size == record.get("size")
+
+
 def problems(base: Path, state_path: Path | None = None,
              published: dict | None | bool = False) -> list[str]:
     """``published`` is the published state, None when there is none, or
@@ -162,7 +179,8 @@ def problems(base: Path, state_path: Path | None = None,
                 if href != DERIVED_HREF[(cid, key)]:
                     out.append(f"{cid}: {href} is absent and is not the published "
                                f"{DERIVED_HREF[(cid, key)]}; build it locally before publishing")
-                elif not declared or (record or {}).get("checksum") != declared:
+                elif not declared or (record or {}).get("checksum") != declared \
+                        or not served_matches(f"{build_catalog.PUBLIC}/{cid}/{href[2:]}", record):
                     out.append(f"{cid}: {href} is absent and the published one is not the file "
                                "the metadata describes; build it locally before publishing")
                 continue
