@@ -36,9 +36,10 @@ licence of its own.
 
 ## Quirks that produce silently wrong answers
 
-- Heights are in each source's own vertical datum. Mapterhorn reprojects
-  horizontally to Web Mercator and does not convert vertical datums. See the
-  terrain guide.
+- Do not assume one vertical datum. Mapterhorn reprojects horizontally to
+  Web Mercator and its pipeline documentation describes no vertical
+  transformation, so heights are most likely in each source's own datum;
+  Mapterhorn does not say so outright. See the terrain guide.
 - Vertical precision depends on zoom. Mapterhorn rounds heights to 1 m at
   zoom 11 and coarser, and to finer steps above that. See the terrain guide's
   table.

@@ -45,7 +45,7 @@ pmtiles merge planet.pmtiles 6-33-22.pmtiles interlaken.pmtiles
 
 ## Known limitations
 
-- Heights are not on one vertical datum (see below).
+- Heights may not share one vertical datum (see below).
 - No bathymetry: open-ocean tiles are absent, and sea reads 0 m.
 - Detail varies by place. Outside the subpyramids the finest data is zoom 12,
   from whatever source covers the area, often Copernicus GLO-30 at 30 m.

@@ -171,7 +171,7 @@ registered. The styles in `styles/` use it for hillshade and 3D terrain.
   sources were surveyed. `mapterhorn:etag` is the archive's ETag on the
   download server at the last sync; a different ETag means Mapterhorn
   replaced the file. `mapterhorn:source_updated` on the collection is the
-  Last-Modified time of `planet.pmtiles`.
+  latest Last-Modified time across `planet.pmtiles` and every subpyramid.
 - `mapterhorn:sources` comes from coverage.pmtiles at zoom 6, which
   Mapterhorn builds separately from the terrain archives. A source added in
   the latest release can be missing from it until Mapterhorn rebuilds that

@@ -200,8 +200,8 @@
       ],
       "title": "Sources by resolution (default)",
       "description": "Footprints from coverage.pmtiles coloured by the source's resolution class. GLO-30 is not drawn.",
-      "file:size": 5348,
-      "file:checksum": "12204b98a85bec173dafae407515b6175720f897c0484d2970105df052dc5a7034a5"
+      "file:size": 12408,
+      "file:checksum": "1220c3bdae07f7e788b5177fa4dce62bc00dc0bbb4bd230633e31def989a1c0e38ad"
     },
     "style-licence": {
       "href": "./styles/licence.json",
@@ -211,8 +211,8 @@
       ],
       "title": "Sources by licence family",
       "description": "Footprints coloured by a licence family this mirror groups Mapterhorn's licence names into (public domain or zero, Creative Commons Attribution, national open licence, other). A reading aid, not legal advice.",
-      "file:size": 5353,
-      "file:checksum": "1220a3bc9c6ab1821ea1865463b699933ac9db0b4930982641e0ad09a964d8bc7ae2"
+      "file:size": 12413,
+      "file:checksum": "1220bab54be703a488ccfad1450f0f650a1dc471744e0fc7b600f7a3c4619565dae8"
     }
   },
   "links": [

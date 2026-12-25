@@ -174,7 +174,7 @@
             "minimum": -432.0,
             "stddev": 1177.532
           },
-          "description": "Height in metres, in each source's own vertical datum, rounded to 1 m as Mapterhorn stores it at this zoom."
+          "description": "Height in metres, rounded to 1 m as Mapterhorn stores it at this zoom. Mapterhorn describes no vertical transformation, so heights are most likely in each source's own vertical datum (unverified)."
         }
       ]
     },
@@ -252,7 +252,7 @@
         "style"
       ],
       "title": "Elevation colours",
-      "description": "MapLibre colour-relief from planet.pmtiles: a hypsometric ramp from sea level to 6,000 m, under the hillshade. Needs a MapLibre with the color-relief layer (GL JS 5.6 or later).",
+      "description": "MapLibre colour-relief from planet.pmtiles: a hypsometric ramp from sea level to 5,000 m, under the hillshade. Needs a MapLibre with the color-relief layer (GL JS 5.6 or later).",
       "file:size": 2019,
       "file:checksum": "1220153018d2fbd38ce85e14d876f55321907d740e39a484cbd915e4eb8cab4c542a"
     },

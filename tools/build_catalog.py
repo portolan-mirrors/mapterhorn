@@ -547,8 +547,10 @@ def overview_asset(state: State) -> dict:
             "name": "elevation", "data_type": "int16", "nodata": -32768, "unit": "m",
             "raster:spatial_resolution": round(res, 3),
             "statistics": o["statistics"],
-            "description": "Height in metres, in each source's own vertical datum, rounded "
-                           "to 1 m as Mapterhorn stores it at this zoom."}],
+            "description": "Height in metres, rounded to 1 m as Mapterhorn stores it at "
+                           "this zoom. Mapterhorn describes no vertical transformation, so "
+                           "heights are most likely in each source's own vertical datum "
+                           "(unverified)."}],
     }
 
 
@@ -619,7 +621,7 @@ def terrain(state: State) -> dict:
                            "exaggerated 1.5 times."),
             "elevation": ("Elevation colours",
                           "MapLibre colour-relief from planet.pmtiles: a hypsometric "
-                          "ramp from sea level to 6,000 m, under the hillshade. Needs a "
+                          "ramp from sea level to 5,000 m, under the hillshade. Needs a "
                           "MapLibre with the color-relief layer (GL JS 5.6 or later)."),
             "hillshade-all-zooms": (
                 "Hillshade at every zoom",
@@ -694,14 +696,21 @@ def licence_family(licence: str) -> str:
 
 def drawn_sources(state: State) -> dict[str, dict]:
     """The sources the coverage styles can draw: those with a footprint in
-    coverage.pmtiles. A source missing from it has no feature to colour, so
-    it is left out of every legend."""
+    coverage.pmtiles at zoom 6. A source without one is left out of every
+    legend and filter."""
     missing = set(state.footprints.get("missing", []))
     return {sid: s for sid, s in state.sources.items() if sid not in missing}
 
 
-def coverage_layers(expr: list) -> list[dict]:
-    not_base = ["!=", ["get", "source"], "glo30"]
+def coverage_layers(state: State, expr: list) -> list[dict]:
+    """Fill and outline of the sources with a footprint, less the GLO-30 base.
+
+    The filter lists the sources by id, so a source coverage.pmtiles has only
+    at other zooms, or gains before the next sync, is not drawn under a wrong
+    class.
+    """
+    known = sorted(sid for sid in drawn_sources(state) if sid != "glo30")
+    not_base = ["in", ["get", "source"], ["literal", known]]
     return [
         {"id": "coverage-fill", "type": "fill", "source": "coverage",
          "source-layer": "coverage", "filter": not_base,
@@ -737,7 +746,7 @@ def licence_style(state: State) -> None:
         "name": "Mapterhorn source coverage by licence family",
         "metadata": {"description": description, "portolan:description": description},
         "sources": coverage_source(),
-        "layers": coverage_layers(expr),
+        "layers": coverage_layers(state, expr),
     })
 
 
@@ -764,7 +773,7 @@ def coverage_style(state: State) -> None:
         "name": "Mapterhorn source coverage by resolution",
         "metadata": {"description": description, "portolan:description": description},
         "sources": coverage_source(),
-        "layers": coverage_layers(expr),
+        "layers": coverage_layers(state, expr),
     }
     write(CATALOG / "coverage" / "styles" / "default.json", style)
 
@@ -843,10 +852,14 @@ def cell(text: object) -> str:
 
 
 def url(text: object) -> str:
-    """An upstream URL for a Markdown link, or '#' if it is not plain http(s)."""
+    """An upstream URL made safe for a Markdown link: http(s) only (else '#'),
+    with the characters Markdown or HTML would read percent-encoded."""
     u = str(text).strip()
-    if not re.fullmatch(r"https?://[^\s()<>`]+", u):
+    if not re.fullmatch(r"https?://\S+", u):
         return "#"
+    for ch, enc in (("(", "%28"), (")", "%29"), ("<", "%3C"), (">", "%3E"), ("`", "%60"),
+                    ("[", "%5B"), ("]", "%5D")):
+        u = u.replace(ch, enc)
     return u
 
 
@@ -869,26 +882,28 @@ def attribution_md(state: State) -> None:
         "`mapterhorn:sources`, and the coverage collection maps the footprint of every source "
         "that coverage.pmtiles includes.",
         "",
-        *([f"coverage.pmtiles has no footprint for {len(missing)} source(s): "
+        *([f"coverage.pmtiles has no footprint at zoom 6 for {len(missing)} source(s): "
            + ", ".join(f"`{cell(m)}`" for m in sorted(missing))
            + ". They are in Mapterhorn's attribution list and may be in the tiles, but this "
              "catalog cannot say where, so no item lists them and the coverage collection has "
              "no row for them. Check their licences by hand for any area they might cover."]
           if missing else []),
         "",
-        "Resolution is the source's own, in metres, as Mapterhorn lists it. The high-zoom "
+        "Resolution is the source's own, in metres, as Mapterhorn lists it. Accessed is the "
+        "year Mapterhorn downloaded the source (`access_year`). The high-zoom "
         "column says whether coverage.pmtiles places the source in any subpyramid "
         "(zoom 13 and finer). The footprint column says whether coverage.pmtiles has the "
-        "source at all.",
+        "source at zoom 6, the zoom this mirror reads.",
         "",
-        "| Source | Name | Producer | Licence | Resolution (m) | High-zoom | Footprint | Licence PDF |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Source | Name | Producer | Licence | Resolution (m) | Accessed | High-zoom | Footprint | Licence PDF |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for sid in sorted(state.sources):
         s = state.sources[sid]
         lines.append(
             f"| `{cell(sid)}` | [{cell(s['name'])}]({url(s['website'])}) | {cell(s['producer'])} | "
-            f"{cell(s['license'])} | {cell(s['resolution'])} | {'yes' if sid in used else 'no'} | "
+            f"{cell(s['license'])} | {cell(s['resolution'])} | {cell(s.get('access_year', ''))} | "
+            f"{'yes' if sid in used else 'no'} | "
             f"{'no' if sid in missing else 'yes'} | [PDF]({url(s['license_pdf'])}) |")
     (CATALOG / "attribution.md").write_text("\n".join(lines) + "\n")
 
