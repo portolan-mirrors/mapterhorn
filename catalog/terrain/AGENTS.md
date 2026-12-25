@@ -171,7 +171,13 @@ registered. The styles in `styles/` use it for hillshade and 3D terrain.
   returns `None`, not an error. `planet.pmtiles` stops at 12.
 - There is no bathymetry. Sea inside a stored tile reads 0 m, and tiles of
   open ocean are absent from the archive: the reader returns `None` for them,
-  and the overview holds -32768 (nodata) there.
+  and the overview holds -32768 (nodata) there. The collection's `elevation`
+  render sets `nodata: 0`, so the 0 m sea is transparent. rio-tiler, and so
+  titiler, uses a nodata it is given in place of the file's
+  (`nodata = nodata if nodata is not None else src_dst.nodata` in
+  `rio_tiler/reader.py`), so with this render the absent tiles draw as
+  the ramp's low end. In such a client pass `nodata=-32768` instead, which
+  leaves the 0 m sea coloured.
 - `datetime` on an item is when Mapterhorn wrote the archive, not when its
   sources were surveyed. `mapterhorn:etag` is the archive's ETag on the
   download server at the last sync; a different ETag means Mapterhorn
