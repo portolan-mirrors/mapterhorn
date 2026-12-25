@@ -1,0 +1,290 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+  ],
+  "id": "coverage",
+  "title": "Mapterhorn source coverage",
+  "description": "Where each source dataset of [Mapterhorn](https://mapterhorn.com) Terrain is used. `sources.parquet` is a GeoParquet with one footprint per source, joined to its producer, licence, licence PDF and resolution from Mapterhorn's attribution.json; this mirror derived it from Mapterhorn's `coverage.pmtiles` (vector, layer `coverage`, attribute `source`), which is linked in place and drives the map. Use it to find the licences that apply to an area. Read the [agent guide](AGENTS.md) before you query.",
+  "keywords": [
+    "terrain",
+    "elevation",
+    "coverage",
+    "attribution",
+    "licence",
+    "footprints",
+    "GeoParquet",
+    "PMTiles",
+    "Mapterhorn"
+  ],
+  "license": "other",
+  "providers": [
+    {
+      "name": "Mapterhorn",
+      "roles": [
+        "producer",
+        "processor"
+      ],
+      "url": "https://mapterhorn.com",
+      "description": "Open-source project that merges open digital elevation models into terrain tiles, reprojects them to Web Mercator and bundles them as PMTiles. Each source dataset keeps its own producer and licence; see attribution.md."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/mapterhorn",
+      "email": "nissim@radiant.earth",
+      "description": "Maintains this mirror's STAC metadata, item index, derived overview and footprints, styles and documentation. The PMTiles archives stay on Mapterhorn's download server."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180.0,
+          -84.999805,
+          180.0,
+          84.00011
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2026-09-14T05:51:24Z",
+          "2026-09-14T05:51:24Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-25T00:25:42Z",
+  "mapterhorn:version": "0.0.13",
+  "mapterhorn:source_updated": "2026-09-14T05:51:24Z",
+  "table:columns": [
+    {
+      "name": "source",
+      "type": "string",
+      "description": "Mapterhorn's source id; the key of attribution.json and of `mapterhorn:sources` on the terrain items."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "description": "The source dataset's name, from attribution.json."
+    },
+    {
+      "name": "producer",
+      "type": "string",
+      "description": "Who produced the source dataset, from attribution.json."
+    },
+    {
+      "name": "license",
+      "type": "string",
+      "description": "The source's licence as Mapterhorn names it (free text, not SPDX)."
+    },
+    {
+      "name": "license_pdf",
+      "type": "string",
+      "description": "Mapterhorn's copy of the source's licence terms."
+    },
+    {
+      "name": "website",
+      "type": "string",
+      "description": "The source dataset's own page."
+    },
+    {
+      "name": "resolution_m",
+      "type": "double",
+      "description": "The source's resolution in metres, from attribution.json."
+    },
+    {
+      "name": "access_year",
+      "type": "int32",
+      "description": "The year Mapterhorn downloaded the source."
+    },
+    {
+      "name": "geometry",
+      "type": "binary",
+      "description": "Footprint (WKB, EPSG:4326), from coverage.pmtiles at zoom 6."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "The footprint's bounding box (GeoParquet 1.1 covering)."
+    }
+  ],
+  "table:row_count": 150,
+  "table:primary_geometry": "geometry",
+  "assets": {
+    "data": {
+      "href": "./sources.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "data"
+      ],
+      "title": "Source footprints (GeoParquet)",
+      "description": "One row per source: footprint and attribution. Derived by this mirror from coverage.pmtiles at zoom 6 and attribution.json.",
+      "file:size": 1802396,
+      "file:checksum": "12204ebdfb17178896a6d3dcb630185fd26263d06893acfa5047797010c8841adbb5"
+    },
+    "coverage-pmtiles": {
+      "href": "https://download.mapterhorn.com/coverage.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "roles": [
+        "source",
+        "visual"
+      ],
+      "title": "coverage.pmtiles (Mapterhorn)",
+      "description": "Mapterhorn's vector tileset of source footprints, zoom 0 to 14, layer coverage with the attribute source. Linked in place.",
+      "file:size": 342050240,
+      "file:checksum": "1220a662362eb2636685635e2f4db96698ed896b85c11c78081f59487a174cc1f2b0"
+    },
+    "attribution": {
+      "href": "https://download.mapterhorn.com/attribution.json",
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "attribution.json (Mapterhorn)",
+      "description": "Mapterhorn's list of source datasets: id, name, producer, licence, licence PDF, resolution and source tarball. Linked in place.",
+      "file:size": 94917,
+      "file:checksum": "122009f9a9db46bd55a38b4612f0f76a771bd321ed5a75f6e9f3e1170f73eec312c2"
+    },
+    "manifest": {
+      "href": "https://download.mapterhorn.com/download_urls.json",
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "download_urls.json (Mapterhorn)",
+      "description": "Mapterhorn's list of the release's PMTiles archives with version, size, md5sum, bounds and zoom range. Linked in place.",
+      "file:size": 161912,
+      "file:checksum": "12206824004ca43c0e15f7476fafa8b9bf5b96fe15a954b58f41a6649f4e3d458aff"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Thumbnail",
+      "description": "Source footprints over Europe, coloured by resolution class, over a light grey basemap.",
+      "file:size": 249442,
+      "file:checksum": "1220c0beeff3a6acf29ed06d20a1a0648e1d245bf2d157124f5d18e0cf942a3e680b"
+    },
+    "style-default": {
+      "href": "./styles/default.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Sources by resolution (default)",
+      "description": "Footprints from coverage.pmtiles coloured by the source's resolution class. GLO-30 is not drawn.",
+      "file:size": 5099,
+      "file:checksum": "12200de90e9373bcdfe5b1c684c56833a3916cd52d057d5efbce848b704696e4b9e5"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Mapterhorn terrain tiles"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Mapterhorn terrain tiles"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "license",
+      "href": "https://mapterhorn.com/attribution/",
+      "type": "text/html",
+      "title": "Mapterhorn attribution: every source dataset and its licence"
+    },
+    {
+      "rel": "license",
+      "href": "../attribution.md",
+      "type": "text/markdown",
+      "title": "Per-source licence table in this catalog"
+    },
+    {
+      "rel": "via",
+      "href": "https://mapterhorn.com/coverage/",
+      "type": "text/html",
+      "title": "Mapterhorn coverage map"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/mapterhorn/coverage/collection.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/mapterhorn",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/mapterhorn/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/mapterhorn",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "https://download.mapterhorn.com/coverage.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "coverage.pmtiles",
+      "pmtiles:layers": [
+        "coverage"
+      ]
+    },
+    {
+      "rel": "related",
+      "href": "../terrain/collection.json",
+      "type": "application/json",
+      "title": "Mapterhorn Terrain"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "version": 8,
+  "name": "Mapterhorn Terrain: 3D terrain",
+  "metadata": {
+    "portolan:description": "3D terrain from the terrarium-encoded elevation, exaggerated 1.5 times, with hillshade. Uses two sources over the same archive, as MapLibre recommends for terrain plus hillshade."
+  },
+  "center": [
+    7.6586,
+    45.9764
+  ],
+  "zoom": 11,
+  "pitch": 65,
+  "bearing": -20,
+  "sources": {
+    "mapterhorn": {
+      "type": "raster-dem",
+      "url": "pmtiles://https://download.mapterhorn.com/planet.pmtiles",
+      "encoding": "terrarium",
+      "tileSize": 512,
+      "attribution": "<a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>"
+    },
+    "mapterhorn-terrain": {
+      "type": "raster-dem",
+      "url": "pmtiles://https://download.mapterhorn.com/planet.pmtiles",
+      "encoding": "terrarium",
+      "tileSize": 512,
+      "attribution": "<a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>"
+    }
+  },
+  "terrain": {
+    "source": "mapterhorn-terrain",
+    "exaggeration": 1.5
+  },
+  "sky": {
+    "sky-color": "#88C6FC",
+    "horizon-color": "#FFFFFF",
+    "fog-color": "#FFFFFF",
+    "sky-horizon-blend": 0.5,
+    "horizon-fog-blend": 0.5,
+    "fog-ground-blend": 0.5
+  },
+  "layers": [
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "mapterhorn",
+      "paint": {
+        "hillshade-exaggeration": 0.5,
+        "hillshade-shadow-color": "#473B24",
+        "hillshade-highlight-color": "#FFFFFF",
+        "hillshade-accent-color": "#5A5A5A"
+      }
+    }
+  ]
+}

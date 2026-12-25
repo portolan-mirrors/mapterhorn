@@ -1,37 +1,54 @@
-# AGENTS.md — Example Catalog
+# AGENTS.md: Mapterhorn terrain tiles
 
-Guidance for AI agents and automated clients working with this catalog.
+Guidance for agents and scripts using this catalog. Every claim here is quoted
+from Mapterhorn's documentation or measured from the published files.
 
-**One rule survives every edit to this file.** Every claim here is either quoted
-from a source or measured from the data. If you cannot point at where a fact
-came from, it does not belong in this file. An agent acting on an invented join
-key or an invented column name produces a confident wrong answer, and nothing
-downstream catches it.
+Catalog root: `https://data.source.coop/portolan-mirrors/mapterhorn/catalog.json`.
 
 ## What this catalog holds
 
-TODO(setup): the collections, and what each one covers. Name the public root
-URL so a client that arrived here by another route can orient itself.
+- [terrain](terrain/AGENTS.md): Mapterhorn Terrain. `planet.pmtiles` covers
+  the planet at zoom 0 to 12. High-zoom subpyramids (`6-<x>-<y>.pmtiles`, one
+  per zoom-6 Web Mercator tile, zoom 13 and finer) exist only where a source
+  holds more detail than zoom 12 can show. Each subpyramid is one item.
+  `items.parquet` indexes them. `elevation-z6.tif` is an elevation GeoTIFF
+  this mirror decoded from the planet archive.
+- [coverage](coverage/AGENTS.md): which source dataset is used where.
+  `sources.parquet` has one footprint per source with its licence.
 
-## How to read it
+All archives are on `https://download.mapterhorn.com/`. This catalog links
+them and copies nothing.
 
-TODO(setup): one worked query per format you publish, each one run against the
-published files before it was written down.
+## The encoding, in one line
 
-## Join keys
+Tiles are 512 x 512 lossless WebP, terrarium-encoded:
+`elevation_m = R * 256 + G + B / 256 - 32768`. This is not Mapbox
+terrain-RGB. In MapLibre set `"encoding": "terrarium"` and `"tileSize": 512`
+on the `raster-dem` source. The terrain guide has a decoding script.
 
-TODO(setup): the columns that join collections to each other, and their types.
-State which side is unique. If no two collections join, say that instead.
+## Licences
+
+The licence is per source (`license: other`). Before you show or ship tiles
+for an area, find the sources there: query `coverage/sources.parquet` (see
+the coverage guide), or read `mapterhorn:sources` on the terrain items, then
+read [attribution.md](attribution.md). Mapterhorn's FAQ says it adds no
+licence of its own.
 
 ## Quirks that produce silently wrong answers
 
-TODO(setup): the traps. A projection that is not WGS84, so lengths come out in
-feet. A column whose name differs from the one the source documentation uses. A
-category field with inconsistent casing. A geometry column that GDAL names
-`geometry_bbox` where the query you copied says `bbox`. These are the entries
-that earn this file, so write them as you find them.
+- Heights are in each source's own vertical datum. Mapterhorn reprojects
+  horizontally to Web Mercator and does not convert vertical datums. See the
+  terrain guide.
+- Vertical precision depends on zoom. Mapterhorn rounds heights to 1 m at
+  zoom 11 and coarser, and to finer steps above that. See the terrain guide's
+  table.
+- `planet.pmtiles` stops at zoom 12. A tile request past an archive's max
+  zoom returns nothing, not an error. Read higher zooms from the subpyramid
+  the terrain index names.
 
 ## Structure
 
-Assets and structural links resolve relative to the object that carries them.
-Catalogs here carry no `self` link, so a client tracks its own location.
+Structural links are relative. The root has an absolute `self` link. The
+terrain items sit in two levels of folders, grouped by their zoom-2 and
+zoom-4 parent tiles. The folders only group: query `items.parquet` instead of
+walking them.

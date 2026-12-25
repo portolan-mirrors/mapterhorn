@@ -1,0 +1,34 @@
+{
+  "version": 8,
+  "name": "Mapterhorn Terrain: hillshade at every zoom",
+  "metadata": {
+    "portolan:description": "Hillshade computed by the client from Mapterhorn's tile endpoint, which serves planet.pmtiles and every subpyramid as one zoom 0 to 18 tileset."
+  },
+  "center": [
+    7.6586,
+    45.9764
+  ],
+  "zoom": 11,
+  "sources": {
+    "mapterhorn": {
+      "type": "raster-dem",
+      "url": "https://tiles.mapterhorn.com/tilejson.json",
+      "encoding": "terrarium",
+      "tileSize": 512,
+      "attribution": "<a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>"
+    }
+  },
+  "layers": [
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "mapterhorn",
+      "paint": {
+        "hillshade-exaggeration": 0.5,
+        "hillshade-shadow-color": "#473B24",
+        "hillshade-highlight-color": "#FFFFFF",
+        "hillshade-accent-color": "#5A5A5A"
+      }
+    }
+  ]
+}

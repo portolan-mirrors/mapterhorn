@@ -1,0 +1,415 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/raster/v2.0.0/schema.json",
+    "https://stac-extensions.github.io/alternate-assets/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+  ],
+  "id": "terrain",
+  "title": "Mapterhorn Terrain 0.0.13",
+  "description": "[Mapterhorn](https://mapterhorn.com) Terrain 0.0.13: open elevation merged from 151 datasets, national lidar surveys over the Copernicus GLO-30 base, as terrarium-encoded lossless WebP tiles of 512 x 512 pixels in Web Mercator. `planet.pmtiles` holds zoom 0 to 12 for the whole planet. 458 subpyramids, one item each, hold zoom 13 up to 18 (about 0.30 m pixels at the equator) where a source that fine exists. Every archive is linked in place on Mapterhorn's download server; nothing is copied. `items.parquet` indexes the subpyramids with the sources that cover each, and `elevation-z6.tif` is an elevation GeoTIFF this mirror decoded from the planet archive. The licence is per source: see [attribution.md](../attribution.md). Read the [agent guide](AGENTS.md) for how to decode a pixel's elevation.",
+  "keywords": [
+    "terrain",
+    "elevation",
+    "DEM",
+    "DTM",
+    "lidar",
+    "terrain-RGB",
+    "terrarium",
+    "PMTiles",
+    "hillshade",
+    "global",
+    "Mapterhorn"
+  ],
+  "license": "other",
+  "providers": [
+    {
+      "name": "Mapterhorn",
+      "roles": [
+        "producer",
+        "processor"
+      ],
+      "url": "https://mapterhorn.com",
+      "description": "Open-source project that merges open digital elevation models into terrain tiles, reprojects them to Web Mercator and bundles them as PMTiles. Each source dataset keeps its own producer and licence; see attribution.md."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/mapterhorn",
+      "email": "nissim@radiant.earth",
+      "description": "Maintains this mirror's STAC metadata, item index, derived overview and footprints, styles and documentation. The PMTiles archives stay on Mapterhorn's download server."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -180.0,
+          -85.0511287798066,
+          180.0,
+          85.0511287798066
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2026-09-11T05:54:28Z",
+          "2026-09-13T15:16:19Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-25T00:25:42Z",
+  "mapterhorn:version": "0.0.13",
+  "mapterhorn:source_updated": "2026-09-13T15:16:19Z",
+  "summaries": {
+    "mapterhorn:max_zoom": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+    ],
+    "mapterhorn:min_zoom": [
+      13
+    ],
+    "mapterhorn:encoding": [
+      "terrarium"
+    ],
+    "proj:code": [
+      "EPSG:3857"
+    ]
+  },
+  "item_assets": {
+    "data": {
+      "type": "application/vnd.pmtiles",
+      "roles": [
+        "data",
+        "source"
+      ],
+      "title": "Subpyramid archive",
+      "description": "Terrarium-encoded WebP tiles from zoom 13, linked in place."
+    }
+  },
+  "assets": {
+    "planet": {
+      "href": "https://download.mapterhorn.com/planet.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "roles": [
+        "data",
+        "source"
+      ],
+      "title": "planet.pmtiles: terrarium-encoded WebP terrain tiles, zoom 0 to 12",
+      "description": "The whole planet at zoom 0 to 12: 512 px lossless WebP tiles, terrarium-encoded, linked in place on Mapterhorn's download server.",
+      "file:size": 355579263191,
+      "file:checksum": "d501104bf586b043f7619d9a9442b43c163f36",
+      "alternate": {
+        "source-coop-us": {
+          "href": "https://data.source.coop/mapterhorn/mapterhorn/planet.pmtiles",
+          "title": "Copy on the Source Coop (US) mirror listed by Mapterhorn"
+        }
+      },
+      "proj:code": "EPSG:3857",
+      "mapterhorn:encoding": "terrarium",
+      "mapterhorn:min_zoom": 0,
+      "mapterhorn:max_zoom": 12
+    },
+    "overview": {
+      "href": "./elevation-z6.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data",
+        "overview"
+      ],
+      "title": "Elevation overview, zoom 6 (about 1223 m, int16 metres)",
+      "description": "Derived by this mirror, not by Mapterhorn: every zoom-6 tile of planet.pmtiles decoded from terrarium RGB to metres and written as one Web Mercator cloud-optimized GeoTIFF of 32768 x 32768 pixels (1223.0 m at the equator), with overviews. Use it for analysis at that resolution or to find where to look; read the PMTiles for detail.",
+      "datetime": "2026-09-11T14:58:22Z",
+      "file:size": 396567828,
+      "file:checksum": "12204b7c93a83a66ab0743cd6d2080e6993df4404477a6269cf270b07d231ccd4db3",
+      "proj:code": "EPSG:3857",
+      "proj:shape": [
+        32768,
+        32768
+      ],
+      "proj:bbox": [
+        -20037508.342789244,
+        -20037508.342789244,
+        20037508.342789244,
+        20037508.342789244
+      ],
+      "bands": [
+        {
+          "name": "elevation",
+          "data_type": "int16",
+          "nodata": -32768,
+          "unit": "m",
+          "raster:spatial_resolution": 1222.992,
+          "statistics": {
+            "maximum": 8309.0,
+            "mean": 867.351,
+            "minimum": -432.0,
+            "stddev": 1177.532
+          },
+          "description": "Height in metres, in each source's own vertical datum, rounded to 1 m as Mapterhorn stores it at this zoom."
+        }
+      ]
+    },
+    "items": {
+      "href": "./items.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "collection-mirror"
+      ],
+      "title": "Item index (stac-geoparquet)",
+      "description": "One row per subpyramid item: bbox, geometry, zoom range, sources and the archive asset.",
+      "file:size": 66765,
+      "file:checksum": "1220028476a274208247e747ad29574ea095dac43bd97afb774e0234dbac19b49153"
+    },
+    "attribution": {
+      "href": "https://download.mapterhorn.com/attribution.json",
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "attribution.json (Mapterhorn)",
+      "description": "Mapterhorn's list of source datasets: id, name, producer, licence, licence PDF, resolution and source tarball. Linked in place.",
+      "file:size": 94917,
+      "file:checksum": "122009f9a9db46bd55a38b4612f0f76a771bd321ed5a75f6e9f3e1170f73eec312c2"
+    },
+    "manifest": {
+      "href": "https://download.mapterhorn.com/download_urls.json",
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "download_urls.json (Mapterhorn)",
+      "description": "Mapterhorn's list of the release's PMTiles archives with version, size, md5sum, bounds and zoom range. Linked in place.",
+      "file:size": 161912,
+      "file:checksum": "12206824004ca43c0e15f7476fafa8b9bf5b96fe15a954b58f41a6649f4e3d458aff"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Thumbnail",
+      "description": "Hillshade of the Alps at zoom 7 from planet.pmtiles, over a light grey basemap.",
+      "file:size": 995798,
+      "file:checksum": "1220b60922944778b6a3842245159563d62df05d52881ef58bc5fbd6993f7149f215"
+    },
+    "style-hillshade": {
+      "href": "./styles/hillshade.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Hillshade (default)",
+      "description": "MapLibre hillshade from planet.pmtiles as a raster-dem source.",
+      "file:size": 847,
+      "file:checksum": "12205b04757d2eb315a04153634a72dde123e283501c4e773a0971b3af1b02a0b5ac"
+    },
+    "style-terrain-3d": {
+      "href": "./styles/terrain-3d.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "3D terrain",
+      "description": "MapLibre 3D terrain and hillshade from planet.pmtiles, exaggerated 1.5 times.",
+      "file:size": 1544,
+      "file:checksum": "1220899d457bbd24e215e556497b6331e35e61f6c706e074a62363aa3ecb4ad6b5f5"
+    },
+    "style-hillshade-all-zooms": {
+      "href": "./styles/hillshade-all-zooms.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "Hillshade at every zoom",
+      "description": "MapLibre hillshade from Mapterhorn's tile endpoint, which serves the planet archive and every subpyramid as one zoom 0 to 18 tileset.",
+      "file:size": 921,
+      "file:checksum": "1220262b4f6c97b86d0bb05e72615c2a2d6e453038bb06520111455839aad324d535"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Mapterhorn terrain tiles"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Mapterhorn terrain tiles"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "license",
+      "href": "https://mapterhorn.com/attribution/",
+      "type": "text/html",
+      "title": "Mapterhorn attribution: every source dataset and its licence"
+    },
+    {
+      "rel": "license",
+      "href": "../attribution.md",
+      "type": "text/markdown",
+      "title": "Per-source licence table in this catalog"
+    },
+    {
+      "rel": "via",
+      "href": "https://mapterhorn.com/data-access/",
+      "type": "text/html",
+      "title": "Mapterhorn data access page"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/mapterhorn/terrain/collection.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/mapterhorn",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/mapterhorn/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/mapterhorn",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "https://download.mapterhorn.com/planet.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "planet.pmtiles (raster, terrarium WebP)",
+      "pmtiles:layers": [
+        "terrain"
+      ]
+    },
+    {
+      "rel": "tilejson",
+      "href": "https://tiles.mapterhorn.com/tilejson.json",
+      "type": "application/json",
+      "title": "Mapterhorn's tile endpoint (TileJSON): every archive as one tileset"
+    },
+    {
+      "rel": "related",
+      "href": "../coverage/collection.json",
+      "type": "application/json",
+      "title": "Mapterhorn source coverage"
+    },
+    {
+      "rel": "related",
+      "href": "https://source.coop/portolan-mirrors/copernicus-dem",
+      "type": "text/html",
+      "title": "Copernicus DEM GLO-30, the global base layer, as COGs (Portolan mirror)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-0-0/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-0-0 (-180 to -90 lon, 66.51 to 85.05 lat; 20 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-0-1/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-0-1 (-180 to -90 lon, 0.00 to 66.51 lat; 111 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-0-2/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-0-2 (-180 to -90 lon, -66.51 to 0.00 lat; 1 subpyramid)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-1-0/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-1-0 (-90 to 0 lon, 66.51 to 85.05 lat; 121 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-1-1/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-1-1 (-90 to 0 lon, 0.00 to 66.51 lat; 64 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-2-0/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-2-0 (0 to 90 lon, 66.51 to 85.05 lat; 15 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-2-1/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-2-1 (0 to 90 lon, 0.00 to 66.51 lat; 49 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-2-2/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-2-2 (0 to 90 lon, -66.51 to 0.00 lat; 4 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-3-1/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-3-1 (90 to 180 lon, 0.00 to 66.51 lat; 35 subpyramids)"
+    },
+    {
+      "rel": "child",
+      "href": "./2-3-2/catalog.json",
+      "type": "application/json",
+      "title": "Zoom-2 tile 2-3-2 (90 to 180 lon, -66.51 to 0.00 lat; 38 subpyramids)"
+    }
+  ]
+}
