@@ -85,6 +85,12 @@ with tempfile.TemporaryDirectory() as t:
     check(any("must be at ./sources.parquet" in p for p in found(base)),
           "a derived file moved to an absolute URL is refused")
 
+    doc = json.loads(coll.read_text())
+    doc["assets"]["moved"] = doc["assets"].pop("data")
+    coll.write_text(json.dumps(doc))
+    check(any("no data asset" in p for p in found(base)),
+          "a derived asset under another key is refused")
+
     base = fresh(tmp)
     coll = base / "coverage" / "collection.json"
     doc = json.loads(coll.read_text())

@@ -74,9 +74,15 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.from_published:
+        # A forced sync keeps the published baseline in memory: it rebuilds
+        # everything, and the local state changes only once that succeeds.
         found = build_catalog.download_published(missing_ok=True, rebuild=args.force)
         print(f"published baseline: {'sync/state.json' if found else 'none'}")
-    baseline = json.loads(build_catalog.STATE.read_text()) if build_catalog.STATE.exists() else None
+        baseline = found if args.force else (
+            json.loads(build_catalog.STATE.read_text()) if build_catalog.STATE.exists() else None)
+    else:
+        baseline = (json.loads(build_catalog.STATE.read_text())
+                    if build_catalog.STATE.exists() else None)
     signals = upstream.probe()
     moved = signal_changes(baseline and baseline.get("signals"), signals)
     print(f"signals that moved: {moved or 'none'}")

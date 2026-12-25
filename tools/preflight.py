@@ -161,6 +161,9 @@ def problems(base: Path, state_path: Path | None = None,
             out.append(f"{cid}/collection.json is missing")
             continue
         coll = json.loads(cpath.read_text())
+        for (dcid, dkey), dhref in DERIVED_HREF.items():
+            if dcid == cid and dkey not in coll.get("assets", {}):
+                out.append(f"{cid}: no {dkey} asset; it must be at {dhref}")
         for key, asset in coll.get("assets", {}).items():
             href = asset.get("href", "")
             if (cid, key) in DERIVED_HREF and href != DERIVED_HREF[(cid, key)]:

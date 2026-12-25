@@ -191,15 +191,22 @@ class State:
         return out
 
 
-def state_problems(doc: object) -> list[str]:
-    """Why a state cannot be built from, or [] when it can."""
+DERIVED = ("overview", "footprints")
+
+
+def state_problems(doc: object, derived: bool = True) -> list[str]:
+    """Why a state cannot be built from, or [] when it can.
+
+    ``derived=False`` skips every check of the derived-file records, for a
+    forced sync that rebuilds both files and replaces those records.
+    """
     if not isinstance(doc, dict):
         return ["not a JSON object"]
     out = []
     if doc.get("schema") != upstream.STATE_SCHEMA:
         out.append(f"schema {doc.get('schema')!r} is not {upstream.STATE_SCHEMA}")
     for key in ("fetched", "signals", "manifest", "attribution", "mirrors", "coverage", "heads",
-                "overview", "footprints"):
+                *(DERIVED if derived else ())):
         if key not in doc:
             out.append(f"no {key!r}")
     if out:
@@ -217,7 +224,9 @@ def state_problems(doc: object) -> list[str]:
         out.append("the coverage sources do not cover exactly the subpyramids")
     if not doc["attribution"].get("doc"):
         out.append("the attribution list is empty")
-    for key in ("overview", "footprints"):
+    if not derived:
+        return out
+    for key in DERIVED:
         if not all(doc[key].get(k) for k in ("size", "checksum", "s3_etag",
                                              "planet_etag" if key == "overview"
                                              else "coverage_etag")):
@@ -237,31 +246,33 @@ def load_state(from_published: bool) -> State:
     return State(json.loads(STATE.read_text()))
 
 
-def download_published(missing_ok: bool = False, rebuild: bool = False) -> bool:
+def download_published(missing_ok: bool = False, rebuild: bool = False) -> dict | None:
     """Replace the local state with the one the published catalog was built from.
 
     Checked in memory first, so a bad download leaves the local state alone.
-    Returns False (and removes the local state) when nothing is published yet
-    and ``missing_ok`` is set. With ``rebuild`` (a forced sync, which rebuilds
-    both derived files), a state whose only problem is a derived file's
-    record is accepted, so a state from an older generator can be replaced.
+    Returns the state, or None (and removes the local state) when nothing is
+    published yet and ``missing_ok`` is set. With ``rebuild`` (a forced sync,
+    which rebuilds both derived files) the derived-file records are not
+    checked, so a state from an older generator can be replaced, and the
+    local state is left alone: the sync writes its new state only once the
+    build succeeds.
     """
     try:
         body = urllib.request.urlopen(f"{PUBLIC}/sync/state.json", timeout=120).read()
     except urllib.error.HTTPError as exc:
         if exc.code == 404 and missing_ok:
-            STATE.unlink(missing_ok=True)
-            return False
+            if not rebuild:
+                STATE.unlink(missing_ok=True)
+            return None
         raise
     doc = json.loads(body.decode("utf-8"))
-    problems = state_problems(doc)
-    if rebuild:
-        problems = [p for p in problems if not p.startswith(("overview ", "footprints "))]
+    problems = state_problems(doc, derived=not rebuild)
     if problems:
         raise SystemExit("the published sync/state.json is unusable: " + "; ".join(problems))
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_bytes(body)
-    return True
+    if not rebuild:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_bytes(body)
+    return doc
 
 
 # --- shared pieces ----------------------------------------------------------
@@ -821,7 +832,7 @@ def coverage(state: State) -> dict:
         "coverage-pmtiles": {
             "href": upstream.COVERAGE, "type": PMTILES, "roles": ["source", "visual"],
             "title": "coverage.pmtiles (Mapterhorn)",
-            "description": "Mapterhorn's vector tileset of source footprints, zoom 0 to 14, "
+            "description": "Mapterhorn's vector tileset of source footprints, "
                            "layer coverage with the attribute source. Linked in place.",
             "file:size": cov["size"], "file:checksum": cov["checksum"]},
         **metadata_assets(state),
@@ -970,7 +981,9 @@ def write_facts(state: State) -> None:
     version = cell(state.version)
     readme_facts(CATALOG / "terrain" / "README.md", (
         f"Release {version}, synced {day(state.fetched)}: `planet.pmtiles` "
-        f"({state.archives['planet.pmtiles']['size'] / 1e9:,.0f} GB, written "
+        f"(zoom {state.archives['planet.pmtiles']['min_zoom']} to "
+        f"{state.archives['planet.pmtiles']['max_zoom']}, "
+        f"{state.archives['planet.pmtiles']['size'] / 1e9:,.0f} GB, written "
         f"{day(state.heads['planet.pmtiles']['last_modified'])}) and {len(subs)} subpyramids, "
         f"written {day(written[0])} to {day(written[-1])}, with max zooms {zooms[0]} to "
         f"{zooms[-1]}. Mapterhorn does not date its sources' surveys here; each source's "

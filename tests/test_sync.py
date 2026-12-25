@@ -186,9 +186,14 @@ if state_path.exists():
             except SystemExit:
                 check(not build_catalog.STATE.exists(),
                       "a published state without an S3 ETag is refused")
-            check(build_catalog.download_published(rebuild=True)
-                  and build_catalog.STATE.exists(),
-                  "a forced sync accepts it, since it rebuilds both derived files")
+            build_catalog.STATE.write_text("{}")
+            check(build_catalog.download_published(rebuild=True) == older
+                  and build_catalog.STATE.read_text() == "{}",
+                  "a forced sync accepts it in memory and leaves the local state alone")
+            older.pop("footprints")
+            older["overview"] = {}
+            check(build_catalog.download_published(rebuild=True) == older,
+                  "a forced sync accepts missing or empty derived records")
         finally:
             build_catalog.STATE, build_catalog.urllib.request.urlopen = saved
 
