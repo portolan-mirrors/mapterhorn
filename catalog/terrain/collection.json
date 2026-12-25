@@ -9,7 +9,8 @@
     "https://stac-extensions.github.io/alternate-assets/v1.2.0/schema.json",
     "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
     "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
-    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/render/v2.0.0/schema.json"
   ],
   "id": "terrain",
   "title": "Mapterhorn Terrain 0.0.13",
@@ -80,6 +81,22 @@
           "2026-09-13T15:16:19Z"
         ]
       ]
+    }
+  },
+  "renders": {
+    "elevation": {
+      "title": "Elevation, viridis, 1 to 3,000 m (sea transparent)",
+      "assets": [
+        "overview"
+      ],
+      "rescale": [
+        [
+          -1000.0,
+          3000
+        ]
+      ],
+      "colormap_name": "viridis",
+      "nodata": 0
     }
   },
   "updated": "2026-12-25T00:25:42Z",

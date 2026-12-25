@@ -86,7 +86,18 @@ EXT = {
     "item-assets": "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
     "contacts": "https://stac-extensions.github.io/contacts/v1.0.0/schema.json",
     "table": "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "render": "https://stac-extensions.github.io/render/v2.0.0/schema.json",
 }
+
+# How a raster client (portolan-browser, titiler) colours the int16 overview.
+# The sea is stored as 0 m and covers about a third of the valid pixels, so 0
+# is the render's nodata and the basemap shows through; land at exactly 0 m
+# is lost with it. The low end of the range sits a quarter of the ramp below
+# 1 m (lo = -(0.25/0.75) * hi), so the lowest land is teal, not viridis's
+# near-black purple; heights above 3,000 m (the ice domes, Tibet, the Andes)
+# share its top colour.
+OVERVIEW_RENDER_MAX = 3000
+OVERVIEW_RENDER_MIN = -OVERVIEW_RENDER_MAX / 3
 
 HOST = {
     "name": "Portolan Mirrors",
@@ -597,7 +608,14 @@ def terrain(state: State) -> dict:
          "PMTiles", "hillshade", "global", "Mapterhorn"],
         bbox, [lms[0], lms[-1]],
         ["portolan", "file", "proj", "raster", "alternate", "item-assets", "web-map-links",
-         "contacts"])
+         "contacts", "render"])
+    coll["renders"] = {"elevation": {
+        "title": f"Elevation, viridis, 1 to {OVERVIEW_RENDER_MAX:,} m (sea transparent)",
+        "assets": ["overview"],
+        "rescale": [[OVERVIEW_RENDER_MIN, OVERVIEW_RENDER_MAX]],
+        "colormap_name": "viridis",
+        "nodata": 0,
+    }}
     coll["updated"] = state.fetched
     coll["mapterhorn:version"] = state.version
     coll["mapterhorn:source_updated"] = lms[-1]
