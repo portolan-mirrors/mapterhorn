@@ -30,7 +30,9 @@ at 06:17 UTC, with no agent in the loop:
    from, and sends five HEAD requests to `download.mapterhorn.com`
    (`download_urls.json`, `attribution.json`, `mirrorstatus.json`,
    `planet.pmtiles`, `coverage.pmtiles`). If every ETag, Last-Modified and
-   size is unchanged, it stops. A quiet week costs five requests.
+   size is unchanged, it rebuilds and publishes nothing. The upstream probe of
+   a quiet week is those five requests; the run still verifies the
+   publication (step 4).
 2. On a change it reads the three JSON documents and a HEAD of every archive,
    and refuses a release whose archive sizes disagree with
    `download_urls.json` (an upload in progress). It rebuilds the elevation
@@ -53,10 +55,16 @@ re-enable it if Mapterhorn is quiet that long.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt 'rashid>=0.5.2,<0.6.0'
-.venv/bin/python tools/sync.py                 # probe, and rebuild if anything changed
-.venv/bin/python tools/build_catalog.py --from-published   # or rebuild the published tree
-.venv/bin/python tests/run_all.py              # offline gates (needs stac-node-validator)
-.venv/bin/python tests/test_doc_queries.py     # the documented queries, against the bucket
+source .venv/bin/activate                      # puts rashid on PATH for the gates
+python tools/sync.py                 # probe, and rebuild if anything changed
+python tests/run_all.py              # offline gates (needs stac-node-validator)
+python tests/test_doc_queries.py     # the documented queries, against the bucket
 ```
+
+To rebuild only the metadata of the published tree, without the derived
+files, run `python tools/build_catalog.py --from-published` and then
+`CI_LIGHT=1 python tests/run_all.py`: `CI_LIGHT` exempts the overview and
+footprints hrefs, which have no local copy. With the derived files present,
+run the gates without it.
 
 See [AGENTS.md](AGENTS.md) for the pipeline and the publishing rules.

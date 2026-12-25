@@ -1,7 +1,8 @@
 # AGENTS.md: Mapterhorn source coverage
 
 Every claim here is quoted from Mapterhorn's documentation or measured from the
-published files. The query below was run against the published catalog; its output is pasted under it.
+published files. The query below was run against the published catalog; its output is pasted
+under it, and `tests/test_doc_queries.py` fails if the two ever differ.
 
 ## Files
 
@@ -44,14 +45,19 @@ and fills gaps from the next one.
 `source` joins to `mapterhorn:sources` on the terrain items, to the `source`
 attribute in coverage.pmtiles, and to the `source` field of Mapterhorn's
 attribution.json. It is unique in this file.
+<!-- claim-check: SELECT source, count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/coverage/sources.parquet') GROUP BY source HAVING count(*) > 1 -->
 
 ## Quirks that produce silently wrong answers
 
 - `glo30` (Copernicus GLO-30) covers nearly all land, so it intersects almost
-  any area. Every other source sits on top of it.
+  any area: its footprint spans every longitude and is the largest in the
+  file. Every other source sits on top of it.
+  <!-- claim-check: SELECT source FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/coverage/sources.parquet') WHERE source = 'glo30' AND (bbox.xmax - bbox.xmin < 359 OR ST_Area(geometry) < (SELECT max(ST_Area(geometry)) FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/coverage/sources.parquet'))) UNION ALL SELECT 'glo30 missing' WHERE NOT EXISTS (SELECT 1 FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/coverage/sources.parquet') WHERE source = 'glo30') -->
 - The footprints are simplified at zoom 6 (about 150 m at the equator). Do
   not clip data to them.
 - `license` is free text, written differently for the same licence (for
   example "CC BY 4.0" and "CC-BY-4.0"). Read `license_pdf`, not the string.
 - A source added in the latest release can be missing until Mapterhorn
   rebuilds coverage.pmtiles.
+- `mapterhorn:source_updated` on the collection is the Last-Modified time of
+  `coverage.pmtiles` on the download server, not of the terrain release.

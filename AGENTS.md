@@ -48,8 +48,9 @@ overview and the source footprints), styles and docs.
   `coverage.pmtiles` into `catalog/coverage/sources.parquet`.
 - `tools/build_catalog.py` turns a state into the tree. Edit the generator,
   never its output: `catalog/catalog.json`, `catalog/attribution.md`, both
-  `collection.json` files and `catalog/coverage/styles/default.json` are
-  generated and tracked; the items, the subcatalogs and `items.parquet` are
+  `collection.json` files, the two coverage styles and the
+  `generated:facts` block of each collection README are generated and
+  tracked; the items, the subcatalogs and `items.parquet` are
   generated and git-ignored.
 - Hand-written and tracked: every other README.md and AGENTS.md, the terrain
   styles, and the thumbnails (`tools/render_thumbnails.py`, which needs a
@@ -68,9 +69,13 @@ Locally, with source-coop CLI credentials:
 
 ```bash
 eval "$(~/.cargo/bin/source-coop creds --format env)"
-python tools/publish.py --via-proxy --confirm
-python tools/publish_state.py --via-proxy --confirm
+python tools/publish.py --via-proxy --confirm \
+  && python tools/publish_state.py --via-proxy --confirm
 ```
+
+The state goes up only after the catalog published without a failure: a
+state ahead of the catalog makes the next sync see no change and skip the
+retry.
 
 ### State
 

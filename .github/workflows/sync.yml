@@ -99,11 +99,35 @@ jobs:
           path: |
             catalog/catalog.json
             catalog/attribution.md
+            catalog/terrain/README.md
+            catalog/coverage/README.md
             catalog/terrain/collection.json
             catalog/coverage/collection.json
             catalog/coverage/styles/default.json
+            catalog/coverage/styles/licence.json
             work/sync/summary.json
           if-no-files-found: error
+
+      # A sync publishes only a build of the current main. If main moved
+      # since this run checked out (a generator or catalog change merged
+      # during a long rebuild), publishing would serve the older build: stop
+      # before the first upload and let the next run rebuild from main.
+      - name: Check that this run builds the tip of main
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "a publishing sync must run on main, not $REF"
+            exit 1
+          fi
+          tip=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$tip" != "$SHA" ]; then
+            echo "main is at $tip, not $SHA; run the workflow again to rebuild from it"
+            exit 1
+          fi
 
       - name: Publish the catalog
         if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
@@ -117,7 +141,8 @@ jobs:
         run: python tools/publish_state.py --confirm
 
   # Commits the tracked files the rebuild rewrote (the root, the two
-  # collections, attribution.md and the coverage style) on top of the current main, which may have moved
+  # collections, attribution.md, the generated blocks of the two collection
+  # READMEs and the coverage styles) on top of the current main, which may have moved
   # during a long sync. No cloud credentials here. If it fails after a
   # publish, the verify job fails on the drift until a rerun of this job, or
   # a sync with force, commits the files.
@@ -160,8 +185,9 @@ jobs:
           guard HEAD
           cp -r "$RUNNER_TEMP/tracked/catalog/." catalog/
           git add catalog/catalog.json catalog/attribution.md \
+            catalog/terrain/README.md catalog/coverage/README.md \
             catalog/terrain/collection.json catalog/coverage/collection.json \
-            catalog/coverage/styles/default.json
+            catalog/coverage/styles/default.json catalog/coverage/styles/licence.json
           if git diff --cached --quiet; then
             echo "tracked metadata unchanged"
             exit 0
@@ -221,8 +247,8 @@ jobs:
 
   # One open issue per failure streak, closed by the next fully clean run. A
   # run that published a change also leaves a notice, whatever failed after
-  # it: a new release needs its entry in tools/releases.json. Dry runs report
-  # nothing.
+  # it, asking a maintainer to read the upstream changelog and check the
+  # hand-written docs and the thumbnails. Dry runs report nothing.
   report:
     needs: [sync, commit, verify]
     if: always() && !inputs.dry_run

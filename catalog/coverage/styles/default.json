@@ -2,6 +2,7 @@
   "version": 8,
   "name": "Mapterhorn source coverage by resolution",
   "metadata": {
+    "description": "Source footprints coloured by the source's resolution class, from attribution.json: #7B2CBF = 0.5 m or finer; #2A9D8F = 1 to 2.5 m; #E9C46A = 5 to 10 m; #BDBDBD = 20 m or coarser. Copernicus GLO-30 (30 m), the base under every other source, is not drawn.",
     "portolan:description": "Source footprints coloured by the source's resolution class, from attribution.json: #7B2CBF = 0.5 m or finer; #2A9D8F = 1 to 2.5 m; #E9C46A = 5 to 10 m; #BDBDBD = 20 m or coarser. Copernicus GLO-30 (30 m), the base under every other source, is not drawn."
   },
   "sources": {
@@ -50,7 +51,6 @@
             "frhd5490",
             "lu",
             "nlcaribischa",
-            "nlcaribischb",
             "nlcaribischc",
             "pt",
             "ro",

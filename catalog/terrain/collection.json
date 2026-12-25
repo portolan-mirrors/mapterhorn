@@ -186,8 +186,8 @@
       ],
       "title": "Item index (stac-geoparquet)",
       "description": "One row per subpyramid item: bbox, geometry, zoom range, sources and the archive asset.",
-      "file:size": 66765,
-      "file:checksum": "1220028476a274208247e747ad29574ea095dac43bd97afb774e0234dbac19b49153"
+      "file:size": 67070,
+      "file:checksum": "1220609814b08699dfde5608112b3dda0e30690e0ed25341b7730ea129328198de51"
     },
     "attribution": {
       "href": "https://download.mapterhorn.com/attribution.json",
@@ -231,8 +231,8 @@
       ],
       "title": "Hillshade (default)",
       "description": "MapLibre hillshade from planet.pmtiles as a raster-dem source.",
-      "file:size": 847,
-      "file:checksum": "12205b04757d2eb315a04153634a72dde123e283501c4e773a0971b3af1b02a0b5ac"
+      "file:size": 940,
+      "file:checksum": "1220d43c54af1a8f4c998e0837969782efc0dad941ddb0b9907608f5e9b5953a9bcf"
     },
     "style-terrain-3d": {
       "href": "./styles/terrain-3d.json",
@@ -242,8 +242,19 @@
       ],
       "title": "3D terrain",
       "description": "MapLibre 3D terrain and hillshade from planet.pmtiles, exaggerated 1.5 times.",
-      "file:size": 1544,
-      "file:checksum": "1220899d457bbd24e215e556497b6331e35e61f6c706e074a62363aa3ecb4ad6b5f5"
+      "file:size": 1745,
+      "file:checksum": "1220fb83ea3d134835c9eb84b32eb9acb8c759b67982ea416b8cd7d127e1db113a15"
+    },
+    "style-elevation": {
+      "href": "./styles/elevation.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "Elevation colours",
+      "description": "MapLibre colour-relief from planet.pmtiles: a hypsometric ramp from sea level to 6,000 m, under the hillshade. Needs a MapLibre with the color-relief layer (GL JS 5.6 or later).",
+      "file:size": 2019,
+      "file:checksum": "1220153018d2fbd38ce85e14d876f55321907d740e39a484cbd915e4eb8cab4c542a"
     },
     "style-hillshade-all-zooms": {
       "href": "./styles/hillshade-all-zooms.json",
@@ -253,8 +264,8 @@
       ],
       "title": "Hillshade at every zoom",
       "description": "MapLibre hillshade from Mapterhorn's tile endpoint, which serves the planet archive and every subpyramid as one zoom 0 to 18 tileset.",
-      "file:size": 921,
-      "file:checksum": "1220262b4f6c97b86d0bb05e72615c2a2d6e453038bb06520111455839aad324d535"
+      "file:size": 1087,
+      "file:checksum": "12206445a6445e691234b5384af7b0087325774fe34c4a97ceaaa01561009202522b"
     }
   },
   "links": [

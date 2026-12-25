@@ -143,8 +143,8 @@
       ],
       "title": "Source footprints (GeoParquet)",
       "description": "One row per source: footprint and attribution. Derived by this mirror from coverage.pmtiles at zoom 6 and attribution.json.",
-      "file:size": 1802396,
-      "file:checksum": "12204ebdfb17178896a6d3dcb630185fd26263d06893acfa5047797010c8841adbb5"
+      "file:size": 1802356,
+      "file:checksum": "1220b3d12fba48af59a37c1897e4f2ea1624b5d8de42ddf8513acb3b261ac97d9c3b"
     },
     "coverage-pmtiles": {
       "href": "https://download.mapterhorn.com/coverage.pmtiles",
@@ -200,8 +200,19 @@
       ],
       "title": "Sources by resolution (default)",
       "description": "Footprints from coverage.pmtiles coloured by the source's resolution class. GLO-30 is not drawn.",
-      "file:size": 5099,
-      "file:checksum": "12200de90e9373bcdfe5b1c684c56833a3916cd52d057d5efbce848b704696e4b9e5"
+      "file:size": 5348,
+      "file:checksum": "12204b98a85bec173dafae407515b6175720f897c0484d2970105df052dc5a7034a5"
+    },
+    "style-licence": {
+      "href": "./styles/licence.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "Sources by licence family",
+      "description": "Footprints coloured by a licence family this mirror groups Mapterhorn's licence names into (public domain or zero, Creative Commons Attribution, national open licence, other). A reading aid, not legal advice.",
+      "file:size": 5353,
+      "file:checksum": "1220a3bc9c6ab1821ea1865463b699933ac9db0b4930982641e0ad09a964d8bc7ae2"
     }
   },
   "links": [

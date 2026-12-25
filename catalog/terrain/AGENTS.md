@@ -2,7 +2,9 @@
 
 Every claim here is quoted from Mapterhorn's documentation or measured from the
 published files. The recipes below were run against the published catalog;
-their output is pasted under each.
+their output is pasted under each, and `tests/test_doc_queries.py` fails if a
+result ever differs from it. Claims about the data carry a hidden
+`claim-check` query that the same test runs.
 
 ## Files
 
@@ -15,14 +17,17 @@ their output is pasted under each.
   data.
 - `items.parquet`: `https://data.source.coop/portolan-mirrors/mapterhorn/terrain/items.parquet`,
   one row per subpyramid (stac-geoparquet).
+  Every subpyramid starts at zoom 13 and stops at 13 to 18.
+  <!-- claim-check: SELECT id FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/terrain/items.parquet') WHERE "mapterhorn:min_zoom" <> 13 OR "mapterhorn:max_zoom" NOT BETWEEN 13 AND 18 -->
 - `elevation-z6.tif`: `https://data.source.coop/portolan-mirrors/mapterhorn/terrain/elevation-z6.tif`,
   int16 metres in EPSG:3857, nodata -32768, decoded by this mirror from every
   zoom-6 tile of `planet.pmtiles`.
 
 Mapterhorn also serves every archive as one zoom 0 to 18 tileset at
 `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp`
-([TileJSON](https://tiles.mapterhorn.com/tilejson.json)). Its data access page
-recommends the PMTiles archives, with `pmtiles extract`, for bulk downloads.
+([TileJSON](https://tiles.mapterhorn.com/tilejson.json)). For bulk downloads
+Mapterhorn's [FAQ](https://mapterhorn.com/faq) recommends "the PMTiles archives
+together with for example the pmtiles extract cli tool".
 
 ## Decode one pixel's elevation
 
@@ -56,6 +61,8 @@ fx = (lon + 180) / 360 * n
 fy = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
 x, y = int(fx), int(fy)
 tile = Reader(get_bytes).get(z, x, y)
+if tile is None:  # open ocean, or above the archive's max zoom
+    raise SystemExit(f"no tile {z}/{x}/{y} in this archive: no stored elevation here")
 img = Image.open(io.BytesIO(tile)).convert("RGB")
 r, g, b = img.getpixel((int((fx - x) * img.width), int((fy - y) * img.height)))
 print(f"tile {z}/{x}/{y} pixel RGB {(r, g, b)}: {r * 256 + g + b / 256 - 32768} m")
@@ -80,19 +87,24 @@ to 4475.328125 m.
 SELECT id, "mapterhorn:max_zoom" AS max_zoom, "mapterhorn:sources" AS sources,
        assets.data.href AS href
 FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/terrain/items.parquet')
-WHERE bbox.xmin <= 7.65861 AND bbox.xmax >= 7.65861
-  AND bbox.ymin <= 45.97639 AND bbox.ymax >= 45.97639;
+WHERE bbox.xmin <= 7.65861 AND bbox.xmax > 7.65861
+  AND bbox.ymin < 45.97639 AND bbox.ymax >= 45.97639;
 ```
 
 Output:
 
 ```text
 id      | max_zoom | sources | href
-6-33-22 | 18 | ['at1', 'at10', 'chzh', 'debayern', 'debw', 'debw025', 'derlp', 'frhd2154b', 'frhd2154d', 'frrgealti1metro', 'frrgealti5metro', 'glo30', 'itaosta', 'itbozen', 'itlombardia', 'itpiemonte', 'ittrentino', 'swissalti3d', 'tinitaly'] | https://download.mapterhorn.com/6-33-22.pmtiles
+6-33-22 | 18 | ['at1', 'at10', 'chzh', 'debayern', 'debw', 'debw025', 'frhd2154b', 'frhd2154d', 'frrgealti1metro', 'frrgealti5metro', 'glo30', 'itaosta', 'itbozen', 'itlombardia', 'itpiemonte', 'ittrentino', 'swissalti3d', 'tinitaly'] | https://download.mapterhorn.com/6-33-22.pmtiles
 ```
 
+The bounds are half-open like XYZ tiles (west and north edges in, east and
+south edges out), so a point on a shared edge matches one archive, the one
+the pixel recipe reads.
+
 `mapterhorn:sources` lists the source ids that coverage.pmtiles places in the
-archive's zoom-6 tile. Join them to [attribution.md](../attribution.md) or to
+archive's zoom-6 tile.
+<!-- claim-check: SELECT id, src FROM (SELECT id, unnest("mapterhorn:sources") AS src FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/terrain/items.parquet')) WHERE src NOT IN (SELECT source FROM read_parquet('https://data.source.coop/portolan-mirrors/mapterhorn/coverage/sources.parquet')) --> Join them to [attribution.md](../attribution.md) or to
 `coverage/sources.parquet` for the licences.
 
 ## Sample the elevation overview
@@ -141,9 +153,10 @@ registered. The styles in `styles/` use it for hillshade and 3D terrain.
   (`-10000 + (R * 65536 + G * 256 + B) * 0.1`) gives wrong heights with no
   error. The archives' own metadata does not name the encoding (it holds only
   an attribution string), so set it yourself.
-- Heights are in each source's own vertical datum, because Mapterhorn does
-  not convert them. Copernicus GLO-30, the base, is relative to the EGM2008
-  geoid. See [README.md](README.md).
+- Do not assume one vertical datum. Mapterhorn's pipeline documentation
+  describes no vertical transformation, so heights are most likely in each
+  source's own datum; Mapterhorn does not say so outright. Copernicus GLO-30,
+  the base, is relative to the EGM2008 geoid. See [README.md](README.md).
 - Heights are rounded by zoom: to 1 m at zoom 11 and coarser, 50 cm at 12,
   25 cm at 13, and halving per zoom above. The table is in
   [README.md](README.md).
@@ -155,7 +168,10 @@ registered. The styles in `styles/` use it for hillshade and 3D terrain.
   open ocean are absent from the archive: the reader returns `None` for them,
   and the overview holds -32768 (nodata) there.
 - `datetime` on an item is when Mapterhorn wrote the archive, not when its
-  sources were surveyed.
+  sources were surveyed. `mapterhorn:etag` is the archive's ETag on the
+  download server at the last sync; a different ETag means Mapterhorn
+  replaced the file. `mapterhorn:source_updated` on the collection is the
+  Last-Modified time of `planet.pmtiles`.
 - `mapterhorn:sources` comes from coverage.pmtiles at zoom 6, which
   Mapterhorn builds separately from the terrain archives. A source added in
   the latest release can be missing from it until Mapterhorn rebuilds that

@@ -13,7 +13,10 @@ Written by the build and tracked in git:
 
 * ``catalog/catalog.json``, ``catalog/attribution.md``;
 * ``catalog/{terrain,coverage}/collection.json``;
-* ``catalog/coverage/styles/default.json`` (its colours follow the sources).
+* ``catalog/coverage/styles/default.json`` and ``licence.json`` (their
+  colours follow the sources);
+* the block between ``<!-- generated:facts -->`` markers in
+  ``catalog/terrain/README.md`` and ``catalog/coverage/README.md``.
 
 Written by the build, published, and git-ignored:
 
@@ -37,6 +40,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import shutil
 import sys
 import urllib.error
@@ -400,6 +404,7 @@ def item_for(state: State, name: str) -> dict:
         "properties": {
             "title": f"Subpyramid {tid} (zoom {a['min_zoom']} to {a['max_zoom']})",
             "datetime": h["last_modified"],
+            "updated": state.fetched,
             "license": "other",
             "proj:code": "EPSG:3857",
             "gsd": round(pixel_size_m(a["max_zoom"]) * math.cos(math.radians(lat_mid)), 3),
@@ -425,7 +430,11 @@ def group_title(t: tuple[int, int, int], count: int) -> str:
 
 
 def group_docs(gdir: Path, title: str, depth: int, rel_json: str) -> None:
-    """The README.md and AGENTS.md every subcatalog folder carries."""
+    """The README.md and AGENTS.md every subcatalog folder carries.
+
+    ``depth`` counts the folders between this one and the terrain collection:
+    1 for a zoom-2 group, 2 for a zoom-4 group.
+    """
     up = "../" * depth
     gdir.mkdir(parents=True, exist_ok=True)
     (gdir / "README.md").write_text(
@@ -433,7 +442,7 @@ def group_docs(gdir: Path, title: str, depth: int, rel_json: str) -> None:
         "A folder that groups Mapterhorn Terrain subpyramids by the Web Mercator tile they "
         "fall in. It holds no data of its own. See the "
         f"[terrain collection]({up}README.md) and its licence table, "
-        f"[attribution.md]({up}../attribution.md).\n")
+        f"[attribution.md]({up}../attribution.md). Agents: read [AGENTS.md](AGENTS.md).\n")
     (gdir / "AGENTS.md").write_text(
         f"# {title}\n\n"
         "This folder only groups items. Do not walk the folders to find an archive: query "
@@ -441,13 +450,15 @@ def group_docs(gdir: Path, title: str, depth: int, rel_json: str) -> None:
         f"[terrain agent guide]({up}AGENTS.md) shows.\n")
 
 
-def subcatalog(t, depth: int, children: list[dict], count: int, rel_json: str) -> dict:
+def subcatalog(t, depth: int, children: list[dict], count: int, rel_json: str,
+               updated: str) -> dict:
     up = "../" * depth
     return {
         "type": "Catalog",
         "stac_version": "1.1.0",
         "stac_extensions": [EXT["portolan"]],
         "id": f"terrain-{tname(t)}",
+        "updated": updated,
         "title": group_title(t, count),
         "description": f"Mapterhorn Terrain subpyramids inside the zoom-{t[0]} Web Mercator "
                        f"tile {tname(t)}. This folder only groups items; query the "
@@ -497,16 +508,18 @@ def write_items(state: State, cdir: Path) -> tuple[list[str], list[tuple[int, in
                 kids4.append(link("item", f"./{iid}/{iid}.json", "application/geo+json",
                                   item["properties"]["title"]))
             gdir = cdir / tname(g2) / tname(g4)
-            group_docs(gdir, group_title(g4, len(in4)), 3,
+            group_docs(gdir, group_title(g4, len(in4)), 2,
                        f"terrain/{tname(g2)}/{tname(g4)}/catalog.json")
             write(gdir / "catalog.json", subcatalog(g4, 2, kids4, len(in4),
-                                                f"terrain/{tname(g2)}/{tname(g4)}/catalog.json"))
+                                                f"terrain/{tname(g2)}/{tname(g4)}/catalog.json",
+                                                state.fetched))
             kids2.append(link("child", f"./{tname(g4)}/catalog.json", "application/json",
                               group_title(g4, len(in4))))
-        group_docs(cdir / tname(g2), group_title(g2, len(in2)), 2,
+        group_docs(cdir / tname(g2), group_title(g2, len(in2)), 1,
                    f"terrain/{tname(g2)}/catalog.json")
         write(cdir / tname(g2) / "catalog.json",
-              subcatalog(g2, 1, kids2, len(in2), f"terrain/{tname(g2)}/catalog.json"))
+              subcatalog(g2, 1, kids2, len(in2), f"terrain/{tname(g2)}/catalog.json",
+                         state.fetched))
     rustac.write_sync(str(cdir / "items.parquet"), rows)
     return names, z2s
 
@@ -604,6 +617,10 @@ def terrain(state: State) -> dict:
             "terrain-3d": ("3D terrain",
                            "MapLibre 3D terrain and hillshade from planet.pmtiles, "
                            "exaggerated 1.5 times."),
+            "elevation": ("Elevation colours",
+                          "MapLibre colour-relief from planet.pmtiles: a hypsometric "
+                          "ramp from sea level to 6,000 m, under the hillshade. Needs a "
+                          "MapLibre with the color-relief layer (GL JS 5.6 or later)."),
             "hillshade-all-zooms": (
                 "Hillshade at every zoom",
                 "MapLibre hillshade from Mapterhorn's tile endpoint, which serves the "
@@ -655,6 +672,75 @@ def res_class(resolution: float) -> str:
     return next(label for limit, label in RES_CLASSES if resolution <= limit)
 
 
+LICENCE_FAMILIES = [
+    # (label, colour, test on Mapterhorn's free-text licence name). The first
+    # match wins. A grouping made by this mirror to draw the map, not a legal
+    # reading: the licence PDF of each source governs.
+    ("Public domain or zero", "#1B9E77",
+     lambda t: re.search(r"public domain|\bcc0\b|cczero|\bzero\b", t)),
+    ("Creative Commons Attribution", "#D95F02",
+     lambda t: re.search(r"\bcc[ -]by\b|creative commons|attribution \d", t)),
+    ("National open licence", "#7570B3",
+     lambda t: re.search(r"open (government|licen[cs]e|data)|licence ouverte|datenlizenz|"
+                         r"dl-de|opendata|free reuse", t)),
+    ("Other terms", "#E7298A", lambda t: True),
+]
+
+
+def licence_family(licence: str) -> str:
+    text = licence.lower()
+    return next(label for label, _, test in LICENCE_FAMILIES if test(text))
+
+
+def drawn_sources(state: State) -> dict[str, dict]:
+    """The sources the coverage styles can draw: those with a footprint in
+    coverage.pmtiles. A source missing from it has no feature to colour, so
+    it is left out of every legend."""
+    missing = set(state.footprints.get("missing", []))
+    return {sid: s for sid, s in state.sources.items() if sid not in missing}
+
+
+def coverage_layers(expr: list) -> list[dict]:
+    not_base = ["!=", ["get", "source"], "glo30"]
+    return [
+        {"id": "coverage-fill", "type": "fill", "source": "coverage",
+         "source-layer": "coverage", "filter": not_base,
+         "paint": {"fill-color": expr, "fill-opacity": 0.6}},
+        {"id": "coverage-line", "type": "line", "source": "coverage",
+         "source-layer": "coverage", "filter": not_base,
+         "paint": {"line-color": "#333333", "line-width": 0.5}},
+    ]
+
+
+def coverage_source() -> dict:
+    return {"coverage": {"type": "vector", "url": f"pmtiles://{upstream.COVERAGE}",
+                         "attribution": ATTRIBUTION_HTML}}
+
+
+def licence_style(state: State) -> None:
+    """The coverage style coloured by licence family."""
+    expr: list = ["match", ["get", "source"]]
+    for label, colour, _ in LICENCE_FAMILIES[:-1]:
+        members = sorted(sid for sid, s in drawn_sources(state).items()
+                         if licence_family(s["license"]) == label)
+        if members:
+            expr += [members, colour]
+    expr.append(LICENCE_FAMILIES[-1][1])
+    description = (
+        "Source footprints coloured by licence family, grouped by this mirror from "
+        "Mapterhorn's licence names: " + "; ".join(f"{c} = {lb}" for lb, c, _ in
+                                                    LICENCE_FAMILIES)
+        + ". The grouping is a reading aid, not legal advice. Copernicus GLO-30, the base "
+          "under every other source, is not drawn.")
+    write(CATALOG / "coverage" / "styles" / "licence.json", {
+        "version": 8,
+        "name": "Mapterhorn source coverage by licence family",
+        "metadata": {"description": description, "portolan:description": description},
+        "sources": coverage_source(),
+        "layers": coverage_layers(expr),
+    })
+
+
 def coverage_style(state: State) -> None:
     """The coverage style, coloured by each source's resolution class.
 
@@ -663,30 +749,22 @@ def coverage_style(state: State) -> None:
     """
     expr: list = ["match", ["get", "source"]]
     for _, label in RES_CLASSES:
-        members = sorted(sid for sid, s in state.sources.items()
+        members = sorted(sid for sid, s in drawn_sources(state).items()
                          if res_class(float(s["resolution"])) == label)
         if members:
             expr += [members, COVERAGE_COLORS[label]]
     expr.append(COVERAGE_COLORS["20 m or coarser"])
-    not_base = ["!=", ["get", "source"], "glo30"]
+    description = (
+        "Source footprints coloured by the source's resolution class, from "
+        "attribution.json: " + "; ".join(f"{COVERAGE_COLORS[lb]} = {lb}"
+                                         for _, lb in RES_CLASSES)
+        + ". Copernicus GLO-30 (30 m), the base under every other source, is not drawn.")
     style = {
         "version": 8,
         "name": "Mapterhorn source coverage by resolution",
-        "metadata": {"portolan:description": (
-            "Source footprints coloured by the source's resolution class, from "
-            "attribution.json: " + "; ".join(f"{COVERAGE_COLORS[lb]} = {lb}"
-                                             for _, lb in RES_CLASSES)
-            + ". Copernicus GLO-30 (30 m), the base under every other source, is not drawn.")},
-        "sources": {"coverage": {"type": "vector", "url": f"pmtiles://{upstream.COVERAGE}",
-                                 "attribution": ATTRIBUTION_HTML}},
-        "layers": [
-            {"id": "coverage-fill", "type": "fill", "source": "coverage",
-             "source-layer": "coverage", "filter": not_base,
-             "paint": {"fill-color": expr, "fill-opacity": 0.6}},
-            {"id": "coverage-line", "type": "line", "source": "coverage",
-             "source-layer": "coverage", "filter": not_base,
-             "paint": {"line-color": "#333333", "line-width": 0.5}},
-        ],
+        "metadata": {"description": description, "portolan:description": description},
+        "sources": coverage_source(),
+        "layers": coverage_layers(expr),
     }
     write(CATALOG / "coverage" / "styles" / "default.json", style)
 
@@ -694,6 +772,7 @@ def coverage_style(state: State) -> None:
 def coverage(state: State) -> dict:
     cdir = CATALOG / "coverage"
     coverage_style(state)
+    licence_style(state)
     sig = state.doc["signals"]["coverage"]
     cov = state.doc["coverage"]
     fp = state.footprints
@@ -736,7 +815,12 @@ def coverage(state: State) -> dict:
                                      "class, over a light grey basemap."),
         **styles(cdir, {"default": ("Sources by resolution (default)",
                                     "Footprints from coverage.pmtiles coloured by the "
-                                    "source's resolution class. GLO-30 is not drawn.")},
+                                    "source's resolution class. GLO-30 is not drawn."),
+                        "licence": ("Sources by licence family",
+                                    "Footprints coloured by a licence family this mirror "
+                                    "groups Mapterhorn's licence names into (public domain or "
+                                    "zero, Creative Commons Attribution, national open "
+                                    "licence, other). A reading aid, not legal advice.")},
                  "default"),
     }
     coll["links"] = [
@@ -752,11 +836,23 @@ def coverage(state: State) -> dict:
 # --- attribution and root -------------------------------------------------------
 
 def cell(text: object) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ")
+    """Upstream text made inert in a Markdown table cell: no pipes, line
+    breaks, code fences or HTML comments survive."""
+    out = str(text).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+    return out.replace("`", "'").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def url(text: object) -> str:
+    """An upstream URL for a Markdown link, or '#' if it is not plain http(s)."""
+    u = str(text).strip()
+    if not re.fullmatch(r"https?://[^\s()<>`]+", u):
+        return "#"
+    return u
 
 
 def attribution_md(state: State) -> None:
     used = {s for srcs in state.coverage.values() for s in srcs}
+    missing = set(state.footprints.get("missing", []))
     lines = [
         "# Mapterhorn sources and licences",
         "",
@@ -770,21 +866,30 @@ def attribution_md(state: State) -> None:
         "and to exclude non-commercial and share-alike sources. That is the project's aim, not "
         "a legal review: read the licence PDF of each source you use. A tile at zoom 12 or "
         "coarser can mix several sources. Each terrain item lists the sources that cover it in "
-        "`mapterhorn:sources`, and the coverage collection maps every source's footprint.",
+        "`mapterhorn:sources`, and the coverage collection maps the footprint of every source "
+        "that coverage.pmtiles includes.",
+        "",
+        *([f"coverage.pmtiles has no footprint for {len(missing)} source(s): "
+           + ", ".join(f"`{cell(m)}`" for m in sorted(missing))
+           + ". They are in Mapterhorn's attribution list and may be in the tiles, but this "
+             "catalog cannot say where, so no item lists them and the coverage collection has "
+             "no row for them. Check their licences by hand for any area they might cover."]
+          if missing else []),
         "",
         "Resolution is the source's own, in metres, as Mapterhorn lists it. The high-zoom "
         "column says whether coverage.pmtiles places the source in any subpyramid "
-        "(zoom 13 and finer).",
+        "(zoom 13 and finer). The footprint column says whether coverage.pmtiles has the "
+        "source at all.",
         "",
-        "| Source | Name | Producer | Licence | Resolution (m) | High-zoom | Licence PDF |",
-        "|---|---|---|---|---|---|---|",
+        "| Source | Name | Producer | Licence | Resolution (m) | High-zoom | Footprint | Licence PDF |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for sid in sorted(state.sources):
         s = state.sources[sid]
         lines.append(
-            f"| `{cell(sid)}` | [{cell(s['name'])}]({s['website']}) | {cell(s['producer'])} | "
+            f"| `{cell(sid)}` | [{cell(s['name'])}]({url(s['website'])}) | {cell(s['producer'])} | "
             f"{cell(s['license'])} | {cell(s['resolution'])} | {'yes' if sid in used else 'no'} | "
-            f"[PDF]({s['license_pdf']}) |")
+            f"{'no' if sid in missing else 'yes'} | [PDF]({url(s['license_pdf'])}) |")
     (CATALOG / "attribution.md").write_text("\n".join(lines) + "\n")
 
 
@@ -823,11 +928,50 @@ def root(state: State, colls: list[dict]) -> dict:
     return doc
 
 
+FACTS = re.compile(r"(<!-- generated:facts -->\n).*?(<!-- /generated:facts -->)", re.S)
+
+
+def day(stamp: str) -> str:
+    return stamp[:10]
+
+
+def readme_facts(path: Path, text: str) -> None:
+    """Replace the generated block of a hand-written README with ``text``."""
+    doc = path.read_text()
+    if not FACTS.search(doc):
+        raise SystemExit(f"{path} has no <!-- generated:facts --> block")
+    path.write_text(FACTS.sub(lambda m: m.group(1) + text.strip() + "\n" + m.group(2), doc))
+
+
+def write_facts(state: State) -> None:
+    subs = sorted(n for n in state.archives if n != "planet.pmtiles")
+    written = sorted(state.heads[n]["last_modified"] for n in subs)
+    zooms = sorted({state.archives[n]["max_zoom"] for n in subs})
+    version = cell(state.version)
+    readme_facts(CATALOG / "terrain" / "README.md", (
+        f"Release {version}, synced {day(state.fetched)}: `planet.pmtiles` "
+        f"({state.archives['planet.pmtiles']['size'] / 1e9:,.0f} GB, written "
+        f"{day(state.heads['planet.pmtiles']['last_modified'])}) and {len(subs)} subpyramids, "
+        f"written {day(written[0])} to {day(written[-1])}, with max zooms {zooms[0]} to "
+        f"{zooms[-1]}. Mapterhorn does not date its sources' surveys here; each source's "
+        "access year is in [attribution.md](../attribution.md). _Generated by "
+        "`tools/build_catalog.py`._"))
+    fp = state.footprints
+    missing = fp.get("missing", [])
+    readme_facts(CATALOG / "coverage" / "README.md", (
+        f"Release {version}, synced {day(state.fetched)}: {fp['rows']} of the "
+        f"{len(state.sources)} sources in `attribution.json` have a footprint, from the "
+        f"`coverage.pmtiles` written {day(state.doc['signals']['coverage']['last_modified'])}"
+        + (f"; {', '.join(f'`{cell(m)}`' for m in missing)} has none" if missing else "")
+        + ". _Generated by `tools/build_catalog.py`._"))
+
+
 def build(from_published: bool = False) -> State:
     state = load_state(from_published)
     attribution_md(state)
     colls = [terrain(state), coverage(state)]
     root(state, colls)
+    write_facts(state)
     print(f"built Mapterhorn {state.version}: {len(state.archives) - 1} subpyramids, "
           f"{len(state.sources)} sources, state fetched {state.fetched}")
     return state

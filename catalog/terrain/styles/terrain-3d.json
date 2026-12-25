@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Mapterhorn Terrain: 3D terrain",
   "metadata": {
-    "portolan:description": "3D terrain from the terrarium-encoded elevation, exaggerated 1.5 times, with hillshade. Uses two sources over the same archive, as MapLibre recommends for terrain plus hillshade."
+    "portolan:description": "3D terrain from the terrarium-encoded elevation, exaggerated 1.5 times, with hillshade. Uses two sources over the same archive, as MapLibre recommends for terrain plus hillshade.",
+    "description": "3D terrain from the terrarium-encoded elevation, exaggerated 1.5 times, with hillshade. Uses two sources over the same archive, as MapLibre recommends for terrain plus hillshade."
   },
   "center": [
     7.6586,

@@ -40,9 +40,11 @@ the project itself ([FAQ](https://mapterhorn.com/faq)).
   [source repository](https://github.com/portolan-mirrors/mapterhorn) from
   Mapterhorn's `download_urls.json`, `attribution.json`, `mirrorstatus.json`
   and `coverage.pmtiles`.
-- Checksums: each archive's `file:checksum` is the md5sum Mapterhorn
-  publishes in `download_urls.json`, as a multihash. This mirror did not
-  download the archives to check them.
+- Checksums: each terrain archive's `file:checksum` is the md5sum Mapterhorn
+  publishes in `download_urls.json`, as a multihash; this mirror did not
+  download those archives to check them. `coverage.pmtiles` has no published
+  checksum, so the sync downloads it (about 340 MB) and records its sha256.
+  The derived files carry the sha256 of the bytes this mirror built.
 - Updates: a weekly job probes the download server and rebuilds the catalog
   when a new release appears. Each collection's `updated` is the time of the
   last sync, and `mapterhorn:version` names the release.

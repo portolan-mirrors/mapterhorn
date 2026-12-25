@@ -1,0 +1,68 @@
+{
+  "version": 8,
+  "name": "Mapterhorn Terrain: elevation colours",
+  "metadata": {
+    "description": "Hypsometric colours from the terrarium elevation, client side: pale blue at 0 m (the sea, which the tiles store as 0 m), dark green just above it, through yellow and brown to white at 5,000 m and above, under a light hillshade. Uses the MapLibre color-relief layer (style spec v23, GL JS 5.6 or later).",
+    "portolan:description": "Hypsometric colours from the terrarium elevation, client side: pale blue at 0 m (the sea, which the tiles store as 0 m), dark green just above it, through yellow and brown to white at 5,000 m and above, under a light hillshade. Uses the MapLibre color-relief layer (style spec v23, GL JS 5.6 or later)."
+  },
+  "center": [
+    7.6586,
+    45.9764
+  ],
+  "zoom": 6,
+  "sources": {
+    "mapterhorn": {
+      "type": "raster-dem",
+      "url": "pmtiles://https://download.mapterhorn.com/planet.pmtiles",
+      "encoding": "terrarium",
+      "tileSize": 512,
+      "attribution": "<a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>"
+    }
+  },
+  "layers": [
+    {
+      "id": "elevation",
+      "type": "color-relief",
+      "source": "mapterhorn",
+      "paint": {
+        "color-relief-opacity": 1,
+        "color-relief-color": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "elevation"
+          ],
+          0,
+          "#A9CCE3",
+          1,
+          "#1A7F4B",
+          300,
+          "#5FA35A",
+          800,
+          "#C9C26B",
+          1500,
+          "#B7864A",
+          2500,
+          "#8C5A3C",
+          3500,
+          "#9E9E9E",
+          5000,
+          "#FFFFFF"
+        ]
+      }
+    },
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "mapterhorn",
+      "paint": {
+        "hillshade-exaggeration": 0.3,
+        "hillshade-shadow-color": "#473B24",
+        "hillshade-highlight-color": "#FFFFFF",
+        "hillshade-accent-color": "#5A5A5A"
+      }
+    }
+  ]
+}

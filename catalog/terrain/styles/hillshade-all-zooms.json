@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Mapterhorn Terrain: hillshade at every zoom",
   "metadata": {
-    "portolan:description": "Hillshade computed by the client from Mapterhorn's tile endpoint, which serves planet.pmtiles and every subpyramid as one zoom 0 to 18 tileset."
+    "portolan:description": "Hillshade computed by the client from Mapterhorn's tile endpoint, which serves planet.pmtiles and every subpyramid as one zoom 0 to 18 tileset.",
+    "description": "Hillshade computed by the client from Mapterhorn's tile endpoint, which serves planet.pmtiles and every subpyramid as one zoom 0 to 18 tileset."
   },
   "center": [
     7.6586,
