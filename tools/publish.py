@@ -18,8 +18,10 @@ inherited from what a bucket listing can tell you:
 - A listing carries no Content-Type, so a file whose bytes are unchanged but
   whose content-type mapping changed is skipped. Run ``--force`` after editing
   CONTENT_TYPES.
-- Multipart-uploaded objects have a compound ETag that is not an MD5. Those are
-  compared on size alone.
+- Multipart-uploaded objects have a compound ETag that is not an MD5. It is
+  recomputed from the local file with this script's 64 MiB part size; an
+  object uploaded with another part size compares as changed and is uploaded
+  again.
 - ``--force`` skips the listing entirely.
 
 **It never deletes.** Removing a file from the published directory does not
