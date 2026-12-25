@@ -30,23 +30,62 @@ One canonical home per fact. If a value like a color, URL, or policy line exists
 
 ## This Repository
 
-A template for a git-backed Portolan catalog. Repositories created from it
-inherit everything here, so a mistake in this file propagates.
+The git-backed Portolan mirror of [Mapterhorn](https://mapterhorn.com) Terrain,
+published to Source Cooperative at
+`https://data.source.coop/portolan-mirrors/mapterhorn/`. The PMTiles archives
+stay on `https://download.mapterhorn.com/`; this repository builds and
+publishes the metadata, the item index, two derived files (the elevation
+overview and the source footprints), styles and docs.
+
+### The pipeline
+
+- `tools/upstream.py` reads Mapterhorn's download server: the cheap probe
+  (five HEAD requests) and the full state.
+- `tools/sync.py` decides whether anything changed, rebuilds what did, and
+  writes `work/state/state.json`.
+- `tools/make_overview.py` decodes `planet.pmtiles` at zoom 6 into
+  `catalog/terrain/elevation-z6.tif`. `tools/make_coverage.py` turns
+  `coverage.pmtiles` into `catalog/coverage/sources.parquet`.
+- `tools/build_catalog.py` turns a state into the tree. Edit the generator,
+  never its output: `catalog/catalog.json`, `catalog/attribution.md`, both
+  `collection.json` files and `catalog/coverage/styles/default.json` are
+  generated and tracked; the items, the subcatalogs and `items.parquet` are
+  generated and git-ignored.
+- Hand-written and tracked: every other README.md and AGENTS.md, the terrain
+  styles, and the thumbnails (`tools/render_thumbnails.py`, which needs a
+  chiitiler server).
+
+### Publishing
+
+Publish on merge: `.github/workflows/publish.yml` rebuilds the tree from the
+published state and runs `tools/publish.py --confirm` with the org's OIDC role.
+The weekly `.github/workflows/sync.yml` publishes a new release, then
+`tools/publish_state.py` uploads the state last, and a second job commits the
+tracked files. Both share the `catalog-write` concurrency group. This catalog
+uses `tools/publish.py`, never `portolan push`.
+
+Locally, with source-coop CLI credentials:
+
+```bash
+eval "$(~/.cargo/bin/source-coop creds --format env)"
+python tools/publish.py --via-proxy --confirm
+python tools/publish_state.py --via-proxy --confirm
+```
+
+### State
+
+`sync/state.json` in the bucket is the state the published catalog was built
+from. `python tools/build_catalog.py --from-published` rebuilds the tree from
+it; CI fails when that rebuild changes a tracked file.
 
 ### The publish boundary
 
 `catalog/` is the published catalog. Everything in it is published, and
-nothing outside it ever is. Do not move a file into `catalog/` to make it
-publish, and do not add a path outside `publish_dir` to `tools/publish.py`.
-The boundary is the only thing standing between a scratch file and a public
-bucket, and it holds because it is structural rather than a list of
-exclusions.
+nothing outside it ever is.
 
 ### Data never enters git
 
-Never commit a GeoParquet, COG, PMTiles, Zarr, or COPC file. If a gate needs
-bytes to check, generate them in CI. Git keeps every version of a binary
-forever and deleting it later reclaims nothing.
+Never commit a GeoParquet, COG or PMTiles file.
 
 ### The conformance allow-list
 
@@ -57,18 +96,5 @@ fires, why it is accepted, and the issue tracking its removal.
 ### Published agent guides
 
 Every claim in a `catalog/**/AGENTS.md` is either quoted from a source or
-measured from the data. An invented join key or column name produces a
-confident wrong answer that nothing downstream catches.
-
-### The links back to this repository
-
-`catalog/catalog.json` ships a `vcs` link and an `issues` link. Both hrefs are
-setup placeholders, so `tests/test_setup.py` catches a half-edited repository.
-The Portolan spec recommends these two links for a git-backed catalog. See
-[git-backed catalogs](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md),
-which merged in August 2026.
-
-Keep both hrefs absolute. The repository sits outside the published catalog,
-so a relative href resolves against the public base URL. Each placeholder
-holds a `://`, because `tests/test_links.py` treats an href without one as a
-path and looks for it on disk.
+measured from the data. The queries in them run in
+`tests/test_doc_queries.py`; paste each query's real output under it.

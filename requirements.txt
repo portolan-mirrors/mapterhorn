@@ -1,0 +1,12 @@
+boto3>=1.40
+duckdb>=1.4
+geopandas>=1.1
+mapbox-vector-tile>=2.1
+numpy>=2
+pillow>=11
+pmtiles>=3.4
+pyarrow>=20
+rasterio>=1.4
+requests>=2.32
+rustac>=0.9
+shapely>=2.1

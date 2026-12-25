@@ -1,97 +1,62 @@
-# Portolan Catalog Template
+# Mapterhorn terrain tiles: a Portolan mirror
 
-A starting point for a [Portolan](https://www.portolan-sdi.org/) catalog whose
-metadata lives in git. Click **Use this template**, work through
-[SETUP.md](SETUP.md), and you have a repository whose CI validates every change
-before it publishes.
+A git-backed [Portolan](https://www.portolan-sdi.org/) catalog of
+[Mapterhorn](https://mapterhorn.com) Terrain, the open global terrain tiles
+(terrarium-encoded WebP in PMTiles) that Mapterhorn merges from national lidar
+surveys and Copernicus GLO-30.
 
-**`catalog/` is the published catalog.** Everything in it is published.
-Everything outside it never is. That boundary is the whole publish contract,
-and `tools/publish.py` has no flag or config key that widens it.
+- Catalog: <https://data.source.coop/portolan-mirrors/mapterhorn/catalog.json>
+- On Source Cooperative: <https://source.coop/portolan-mirrors/mapterhorn>
+- In the data browser: <https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/mapterhorn/catalog.json>
+- Contact: nissim@radiant.earth
 
-## Three kinds of file
+The catalog is metadata-first: every PMTiles archive stays on Mapterhorn's
+download server and is linked in place. This repository publishes the STAC
+metadata, an item index, an elevation GeoTIFF decoded from the planet archive,
+source footprints with their licences, MapLibre styles and documentation. The
+published landing page is [catalog/README.md](catalog/README.md), and the
+guide for agents is [catalog/AGENTS.md](catalog/AGENTS.md).
 
-| Kind | Where | Example |
-|---|---|---|
-| Tracked and published | inside `catalog/` | STAC JSON, `README.md`, `AGENTS.md`, thumbnails, logos |
-| Tracked, never published | outside `catalog/` | `tools/`, `tests/`, `docs/`, this README, `catalog.publish.yaml` |
-| Neither | gitignored | GeoParquet, COGs, PMTiles, credentials |
+The data has no single licence: each Mapterhorn source keeps its own. See
+[catalog/attribution.md](catalog/attribution.md). The code in this
+repository is under the [LICENSE](LICENSE) file.
 
-The data lives in object storage next to the published metadata. The
-repository references it by URL and never stores it.
+## How this mirror stays current
 
-## Layout
+[`.github/workflows/sync.yml`](.github/workflows/sync.yml) runs every Monday
+at 06:17 UTC, with no agent in the loop:
 
-| Path | What it is |
-|---|---|
-| `catalog/` | The published tree, synced 1:1 to object storage |
-| `catalog.publish.yaml` | Where it publishes, and under what public URL |
-| `tools/publish.py` | The sync. Dry run by default |
-| `tools/upload_data.py` | The data upload. Dry run by default |
-| `tests/` | The gates CI runs on every pull request |
-| `docs/conformance.md` | Any validator finding this catalog accepts, and why |
-| `SETUP.md` | The checklist. Delete it when you are done |
+1. It downloads `sync/state.json`, the state the published catalog was built
+   from, and sends five HEAD requests to `download.mapterhorn.com`
+   (`download_urls.json`, `attribution.json`, `mirrorstatus.json`,
+   `planet.pmtiles`, `coverage.pmtiles`). If every ETag, Last-Modified and
+   size is unchanged, it stops. A quiet week costs five requests.
+2. On a change it reads the three JSON documents and a HEAD of every archive,
+   and refuses a release whose archive sizes disagree with
+   `download_urls.json` (an upload in progress). It rebuilds the elevation
+   overview only when `planet.pmtiles` changed, and the footprints only when
+   `coverage.pmtiles` or `attribution.json` changed.
+3. It rebuilds the whole tree, runs the gates, publishes the catalog with the
+   organization's OIDC role, and uploads the new state last. A failure
+   before that point leaves the old state, so the next run retries.
+4. A second job commits the tracked files the rebuild changed. A third
+   checks that the publication matches `main` and that the documented
+   queries run, and opens or closes a "Scheduled sync failed" issue.
 
-## Publish
+Run it by hand from the Actions tab: `force` rebuilds everything, `dry_run`
+publishes and commits nothing. Thumbnails and the hand-written docs are not
+rebuilt; the "Sync published a change" issue says when to check them.
+GitHub turns off a schedule after 60 days with no repository activity, so
+re-enable it if Mapterhorn is quiet that long.
 
-```bash
-python3 tools/publish.py            # dry run: what would change
-python3 tools/publish.py --confirm  # upload; needs AWS credentials
-```
-
-It never deletes. Removing a file from `catalog/` does not unpublish it, so
-delete the object yourself if that is what you meant.
-
-## Upload the data
-
-The data is too large for git, so it lives outside `catalog/`.
-`tools/upload_data.py` carries it to the same bucket prefix. Set `data_dir` in
-`catalog.publish.yaml` to the directory that holds it.
-
-```bash
-python3 tools/upload_data.py            # dry run: what would change
-python3 tools/upload_data.py --confirm  # upload; needs AWS credentials
-```
-
-Both scripts share one set of rules. `upload_data.py` imports the sentinel
-guard, the content types, the change detection, and the upload pool from
-`publish.py`. It changes one thing, the directory it walks. Only the suffixes
-in its allow-list upload, so staged scratch files stay out of the bucket.
-
-## Test
+## Working on it
 
 ```bash
-python3 tests/run_all.py
+python -m venv .venv && .venv/bin/pip install -r requirements.txt 'rashid>=0.5.2,<0.6.0'
+.venv/bin/python tools/sync.py                 # probe, and rebuild if anything changed
+.venv/bin/python tools/build_catalog.py --from-published   # or rebuild the published tree
+.venv/bin/python tests/run_all.py              # offline gates (needs stac-node-validator)
+.venv/bin/python tests/test_doc_queries.py     # the documented queries, against the bucket
 ```
 
-| Gate | What it checks |
-|---|---|
-| `test_setup.py` | Template placeholders are all edited, or all untouched |
-| `test_links.py` | Every relative link and asset href resolves |
-| `test_publish.py` | Nothing outside `catalog/` can be uploaded |
-| `test_upload_data.py` | Only staged files with an allowed suffix upload |
-| `test_stac_valid.py` | Valid STAC 1.1.0 and declared extensions, via `stac-node-validator` |
-| `test_conformance.py` | Portolan conformance, via `rashid` |
-
-Both validator gates fail when their tools are absent. CI installs both.
-For local runs, install them first (Node.js 22.12.0 or newer is required):
-
-```bash
-python -m pip install 'rashid>=0.5.2,<0.6.0'
-npm install --global stac-node-validator@2.0.0
-```
-
-## What this template does not decide
-
-How a published catalog points back at the repository that maintains it. Three
-encodings are in use across real catalogs and none is standardized, so this
-template ships none of them rather than freezing one in by default. The
-tradeoffs are in
-[portolan-spec#145](https://github.com/portolan-sdi/portolan-spec/issues/145)
-and in the
-[git-backed catalogs guidance](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md).
-
-## License
-
-Apache-2.0, covering the tooling in this repository. The data you catalog
-carries its own license, which belongs in `catalog/README.md`.
+See [AGENTS.md](AGENTS.md) for the pipeline and the publishing rules.
