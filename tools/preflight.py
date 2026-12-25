@@ -163,6 +163,10 @@ def problems(base: Path, state_path: Path | None = None,
         coll = json.loads(cpath.read_text())
         for key, asset in coll.get("assets", {}).items():
             href = asset.get("href", "")
+            if (cid, key) in DERIVED_HREF and href != DERIVED_HREF[(cid, key)]:
+                out.append(f"{cid}: the {key} asset must be at {DERIVED_HREF[(cid, key)]}, "
+                           f"where the generator writes it, not {href}")
+                continue
             if "://" in href:
                 continue
             path = (cpath.parent / href).resolve()
@@ -174,12 +178,8 @@ def problems(base: Path, state_path: Path | None = None,
                     published = published_state()
                 record = (published or {}).get("overview" if cid == "terrain" else "footprints")
                 declared = asset.get("file:checksum")
-                # The published state names no href, so the exemption holds
-                # only at the one path the generator writes the file to.
-                if href != DERIVED_HREF[(cid, key)]:
-                    out.append(f"{cid}: {href} is absent and is not the published "
-                               f"{DERIVED_HREF[(cid, key)]}; build it locally before publishing")
-                elif not declared or (record or {}).get("checksum") != declared \
+                if not declared or (record or {}).get("checksum") != declared \
+                        or asset.get("file:size") != (record or {}).get("size") \
                         or not served_matches(f"{build_catalog.PUBLIC}/{cid}/{href[2:]}", record):
                     out.append(f"{cid}: {href} is absent and the published one is not the file "
                                "the metadata describes; build it locally before publishing")

@@ -78,8 +78,20 @@ with tempfile.TemporaryDirectory() as t:
     doc = json.loads(coll.read_text())
     doc["assets"]["data"]["href"] = "./renamed.parquet"
     coll.write_text(json.dumps(doc))
-    check(any("renamed.parquet is absent" in p for p in found(base)),
-          "an absent derived file at a new path is refused")
+    check(any("must be at ./sources.parquet" in p for p in found(base)),
+          "a derived file moved to a new path is refused")
+    doc["assets"]["data"]["href"] = build_catalog.PUBLIC + "/coverage/renamed.parquet"
+    coll.write_text(json.dumps(doc))
+    check(any("must be at ./sources.parquet" in p for p in found(base)),
+          "a derived file moved to an absolute URL is refused")
+
+    base = fresh(tmp)
+    coll = base / "coverage" / "collection.json"
+    doc = json.loads(coll.read_text())
+    doc["assets"]["data"]["file:size"] += 1
+    coll.write_text(json.dumps(doc))
+    check(any("sources.parquet is absent" in p for p in found(base)),
+          "an absent derived file with a wrong declared size is refused")
 
     base = fresh(tmp)
     check(any("elevation-z6.tif is absent" in p for p in found(base, None)),

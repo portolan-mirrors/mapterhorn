@@ -237,12 +237,14 @@ def load_state(from_published: bool) -> State:
     return State(json.loads(STATE.read_text()))
 
 
-def download_published(missing_ok: bool = False) -> bool:
+def download_published(missing_ok: bool = False, rebuild: bool = False) -> bool:
     """Replace the local state with the one the published catalog was built from.
 
     Checked in memory first, so a bad download leaves the local state alone.
     Returns False (and removes the local state) when nothing is published yet
-    and ``missing_ok`` is set.
+    and ``missing_ok`` is set. With ``rebuild`` (a forced sync, which rebuilds
+    both derived files), a state whose only problem is a derived file's
+    record is accepted, so a state from an older generator can be replaced.
     """
     try:
         body = urllib.request.urlopen(f"{PUBLIC}/sync/state.json", timeout=120).read()
@@ -253,6 +255,8 @@ def download_published(missing_ok: bool = False) -> bool:
         raise
     doc = json.loads(body.decode("utf-8"))
     problems = state_problems(doc)
+    if rebuild:
+        problems = [p for p in problems if not p.startswith(("overview ", "footprints "))]
     if problems:
         raise SystemExit("the published sync/state.json is unusable: " + "; ".join(problems))
     STATE.parent.mkdir(parents=True, exist_ok=True)

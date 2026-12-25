@@ -74,7 +74,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.from_published:
-        found = build_catalog.download_published(missing_ok=True)
+        found = build_catalog.download_published(missing_ok=True, rebuild=args.force)
         print(f"published baseline: {'sync/state.json' if found else 'none'}")
     baseline = json.loads(build_catalog.STATE.read_text()) if build_catalog.STATE.exists() else None
     signals = upstream.probe()

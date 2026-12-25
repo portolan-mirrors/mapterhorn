@@ -168,6 +168,30 @@ with tempfile.TemporaryDirectory() as t:
     finally:
         upstream.download = real_download
 
+# --- a forced sync can replace a state from an older generator -------------
+import io  # noqa: E402
+
+if state_path.exists():
+    older = copy.deepcopy(good)
+    older["overview"].pop("s3_etag")
+    with tempfile.TemporaryDirectory() as t:
+        saved = (build_catalog.STATE, build_catalog.urllib.request.urlopen)
+        try:
+            build_catalog.STATE = Path(t) / "state.json"
+            build_catalog.urllib.request.urlopen = \
+                lambda url, timeout=0: io.BytesIO(json.dumps(older).encode())
+            try:
+                build_catalog.download_published()
+                check(False, "a published state without an S3 ETag is refused")
+            except SystemExit:
+                check(not build_catalog.STATE.exists(),
+                      "a published state without an S3 ETag is refused")
+            check(build_catalog.download_published(rebuild=True)
+                  and build_catalog.STATE.exists(),
+                  "a forced sync accepts it, since it rebuilds both derived files")
+        finally:
+            build_catalog.STATE, build_catalog.urllib.request.urlopen = saved
+
 # --- publish_state: the guard, the dry run, the one upload ------------------
 import publish_state  # noqa: E402
 
